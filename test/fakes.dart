@@ -1,0 +1,100 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:bolkitab/engines/engine.dart';
+import 'package:bolkitab/reading/reading_controller.dart';
+
+class FakeTranslator implements TranslationEngine {
+  final translated = <String>[];
+  String? failOn;
+  bool ready = true;
+
+  @override
+  String get id => 'fake-translator';
+  @override
+  String get label => 'Fake translator';
+  @override
+  String get setupNote => 'Fake translation model';
+  @override
+  Future<bool> isReady() async => ready;
+  @override
+  Future<void> prepare({void Function(String status)? onStatus}) async =>
+      ready = true;
+  @override
+  Future<String> translate(String english) async {
+    if (english == failOn) throw Exception('cannot translate');
+    translated.add(english);
+    return 'hi:$english';
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class FakeVoice implements VoiceEngine {
+  final spoken = <String>[];
+
+  @override
+  String get id => 'fake-voice';
+  @override
+  String get label => 'Fake voice';
+  @override
+  String get setupNote => 'Fake voice model';
+  @override
+  String get fileExtension => 'wav';
+  @override
+  Future<bool> isReady() async => true;
+  @override
+  Future<void> prepare({void Function(String status)? onStatus}) async {}
+  @override
+  Future<void> synthesize(String hindi, String outputPath) async {
+    spoken.add(hindi);
+    await File(outputPath).writeAsString(hindi);
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// Records what was played; [finish] ends the current file.
+class FakeOutput implements AudioOutput {
+  final played = <String>[];
+  bool playing = false;
+  String? _loaded;
+  Completer<void>? _done;
+
+  @override
+  Future<void> load(String path) async {
+    _loaded = File(path).readAsStringSync();
+    playing = false;
+  }
+
+  @override
+  Future<void> resume() async {
+    playing = true;
+    if (_loaded != null) played.add(_loaded!);
+    _loaded = null;
+  }
+
+  @override
+  Future<void> pause() async => playing = false;
+
+  @override
+  Future<void> stop() async => finish();
+
+  @override
+  Future<void> finished() => (_done = Completer<void>()).future;
+
+  void finish() {
+    playing = false;
+    if (_done?.isCompleted == false) _done!.complete();
+  }
+}
+
+/// Lets real file IO and queued futures run until [ready].
+Future<void> until(bool Function() ready) async {
+  for (var i = 0; i < 500 && !ready(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  if (!ready()) throw StateError('timed out');
+}

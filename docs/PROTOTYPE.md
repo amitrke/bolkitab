@@ -1,0 +1,32 @@
+# Prototype (step 1)
+
+Open a DRM-free EPUB, tap a paragraph, and hear it and what follows in Hindi.
+The next three paragraphs are translated and spoken while the current one plays.
+Translations and audio are saved on the phone.
+
+| Interface (`lib/engines/engine.dart`) | Engine behind it |
+|---|---|
+| `TranslationEngine` | Google ML Kit, on the phone (`hi` model, about 30 MB) |
+| `VoiceEngine` | Piper `hi_IN-pratham-medium` through sherpa-onnx (about 65 MB) |
+
+Neither model is in the app. It lists both downloads and fetches them when you
+tap **Download**.
+
+## Verified on 2026-12-28
+
+- `flutter analyze` and `flutter test` pass. The tests use fake engines; they
+  cover EPUB parsing, the DRM refusal, the paragraph queue and its cache, the
+  model download and unpacking, and the download card.
+- The Android debug build installs and starts on an Android 16 (API 36) x86_64
+  emulator, lists the two downloads, and opens a sample EPUB.
+
+## Not verified
+
+- **Nothing was run on a real phone.**
+- **No model was downloaded**, so real translation, speech, playback, background
+  audio, the notification controls and interruptions have not run anywhere.
+- iOS was not built (needs a Mac). The deployment target is raised to 15.5 for
+  ML Kit.
+- Android release build (code shrinking) and app size.
+- Speed, memory use and battery (step 3).
+- Licences of the Piper voice and ML Kit's terms for a published app.
