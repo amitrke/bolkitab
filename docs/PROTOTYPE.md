@@ -14,23 +14,37 @@ tap **Download**.
 
 ## Verified on 2026-12-28
 
-- `flutter analyze` and `flutter test` pass. The tests use fake engines; they
-  cover EPUB parsing, the DRM refusal, the paragraph queue and its cache, the
-  model download and unpacking, and the download card.
-- The Android debug build installs and starts on an Android 16 (API 36) x86_64
-  emulator, lists the two downloads, and opens a sample EPUB.
-- The release build also starts, after adding `android/app/proguard-rules.pro`:
-  without it the code shrinker broke the ML Kit plugin.
-- A 2.8 MB commercial EPUB opens: 18 chapters, 2,517 paragraphs.
+On an Android 16 (API 36) x86_64 emulator, with the release build unless said:
+
+- `flutter analyze` and `flutter test` pass (the tests use fake engines).
+- Both models download, and a 2.8 MB commercial EPUB (18 chapters, 2,517
+  paragraphs) is translated to Hindi and played.
+- With the screen off, reading carried on through 12 short paragraphs in about
+  50 seconds, as a foreground media service with a media notification.
+- Pause, play, next, previous and stop media keys work with the screen on; play
+  and pause also work with it off, sent through Android's media service.
+
+The release build needs `android/app/proguard-rules.pro` and
+`android/app/src/main/res/raw/keep.xml`. Without them translation fails, and
+background playback fails with no message on screen.
+
+## Must settle before any release
+
+- **espeak-ng licence.** Piper voices need espeak-ng, which is GPL-3.
+  sherpa-onnx 2.x removed it, so the app pins 1.13.8, which still includes it.
+  Shipping that way puts GPL obligations on the app, and GPL is widely held to
+  conflict with the App Store's terms. Choices: accept it (Android only, with
+  source published), replace the Hindi text-to-sounds step on sherpa-onnx 2.x,
+  or use a different on-device voice, such as the phone's own.
+- Licence of the Piper voice itself, and ML Kit's terms.
 
 ## Not verified
 
 - **Nothing was run on a real phone.**
-- **The Piper voice was not downloaded** (the ML Kit model is on the emulator,
-  but was never used), so real translation, speech, playback, background
-  audio, the notification controls and interruptions have not run anywhere.
+- How the Hindi sounds: playback was checked from Android's audio state, not by
+  listening.
+- Interruptions (a call, another player, unplugging headphones).
 - iOS was not built (needs a Mac). The deployment target is raised to 15.5 for
   ML Kit.
-- App size. The universal release APK, with every CPU type, is about 172 MB.
-- Speed, memory use and battery (step 3).
-- Licences of the Piper voice and ML Kit's terms for a published app.
+- Speed, memory use and battery (step 3). The universal release APK, with every
+  CPU type, is about 170 MB.
