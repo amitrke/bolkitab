@@ -1,0 +1,17 @@
+# Store listing uploads, run by .github/workflows/listing.yml. Test builds do not
+# use fastlane (see docs/RELEASING.md).
+opt_out_usage
+
+platform :android do
+  desc "Upload the Play icon and screenshots in fastlane/metadata/android"
+  desc "They replace what is on Play, so the repository is the source of truth"
+  lane :images do
+    upload_to_play_store(
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true
+    )
+  end
+end

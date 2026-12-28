@@ -18,6 +18,14 @@ A store whose secrets are missing is still compiled, then skipped with a notice.
 **Before the first upload:** test builds carry espeak-ng, which is GPL-3 (see
 [PROTOTYPE.md](PROTOTYPE.md)).
 
+## Play icon and screenshots
+
+They live in `fastlane/metadata/android/en-US/images`. A push to `develop` that
+changes `fastlane/` uploads them (`.github/workflows/listing.yml`). Remove that
+push trigger before the app is published. The screenshots show the story that
+`tool/screenshots/sample_book.py` writes, never a real book.
+`tool/icon/make_icons.py` redraws the icon.
+
 ## One-time setup
 
 1. Set the secrets. The script creates the Android upload key, asks for its

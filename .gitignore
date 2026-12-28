@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# fastlane run output (fastlane/metadata is tracked)
+/fastlane/report.xml
+/fastlane/README.md
+/vendor/bundle/

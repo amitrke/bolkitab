@@ -1,0 +1,4 @@
+package_name("com.subnext.bolkitab")
+
+# Set by .github/workflows/listing.yml, which writes the key to a temporary file.
+json_key_file(ENV["PLAY_JSON_KEY_PATH"])
