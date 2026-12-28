@@ -38,6 +38,8 @@ such as Prologue or Chapter.
 - Reopening the app restores the place but shows the top of the chapter until
   you press play.
 
+Test builds: see [RELEASING.md](RELEASING.md).
+
 ## Must settle before any release
 
 - **espeak-ng licence.** Piper voices need espeak-ng, which is GPL-3.

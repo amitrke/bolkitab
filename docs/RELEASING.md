@@ -1,0 +1,42 @@
+# Releasing to testers
+
+`.github/workflows/release.yml` sends test builds to Google Play internal testing
+and TestFlight. It follows `amitrke/voice-notes`; see that repository's
+`docs/RELEASING.md` for how the shared Play service account and Apple's
+cloud-managed signing work. There is no production release workflow yet.
+
+| Trigger | Result |
+|---|---|
+| push to `develop` | a test build, named `pubspec version (build number)` |
+| push of tag `v1.0.0` | a test build of that version; the tag must match `pubspec.yaml` |
+| manual run | same, with a choice of store and Play status (only once the workflow is on `main`) |
+
+The build number is `github.run_number + 100` on both stores.
+
+A store whose secrets are missing is still compiled, then skipped with a notice.
+
+**Before the first upload:** test builds carry espeak-ng, which is GPL-3 (see
+[PROTOTYPE.md](PROTOTYPE.md)).
+
+## One-time setup
+
+1. Set the secrets. The script creates the Android upload key, asks for its
+   password, and uploads it with the Play and App Store Connect keys:
+
+   ```powershell
+   pwsh tool/setup_release_secrets.ps1 -AscKeyPath C:\path\to\AuthKey_XXXX.p8
+   ```
+
+2. Google Play will not take an app's first bundle from the API. Run the
+   workflow, download the `android-aab-N` artifact and upload it by hand under
+   Internal testing, then add testers.
+3. Until the app has been published once, Play accepts only draft releases. If
+   the upload says so, set the repository variable `PLAY_RELEASE_STATUS` to
+   `draft` and roll each build out in Play Console.
+4. TestFlight: add internal testers in App Store Connect.
+
+Repository variables (already set): `ANDROID_UPLOAD_KEY_ALIAS`,
+`APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`. Optional:
+`RELEASE_ANDROID` or `RELEASE_IOS` set to `false` skips that store.
+
+The repository is private, so the iOS job's macOS minutes are billed.
