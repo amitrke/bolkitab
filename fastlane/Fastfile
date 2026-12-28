@@ -7,6 +7,9 @@ platform :android do
   desc "They replace what is on Play, so the repository is the source of truth"
   lane :images do
     upload_to_play_store(
+      # supply attaches listing images to a release and defaults to the
+      # production track, which is empty until the app is first published.
+      track: "internal",
       metadata_path: "fastlane/metadata/android",
       skip_upload_apk: true,
       skip_upload_aab: true,
