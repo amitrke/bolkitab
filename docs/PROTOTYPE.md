@@ -19,14 +19,18 @@ tap **Download**.
   model download and unpacking, and the download card.
 - The Android debug build installs and starts on an Android 16 (API 36) x86_64
   emulator, lists the two downloads, and opens a sample EPUB.
+- The release build also starts, after adding `android/app/proguard-rules.pro`:
+  without it the code shrinker broke the ML Kit plugin.
+- A 2.8 MB commercial EPUB opens: 18 chapters, 2,517 paragraphs.
 
 ## Not verified
 
 - **Nothing was run on a real phone.**
-- **No model was downloaded**, so real translation, speech, playback, background
+- **The Piper voice was not downloaded** (the ML Kit model is on the emulator,
+  but was never used), so real translation, speech, playback, background
   audio, the notification controls and interruptions have not run anywhere.
 - iOS was not built (needs a Mac). The deployment target is raised to 15.5 for
   ML Kit.
-- Android release build (code shrinking) and app size.
+- App size. The universal release APK, with every CPU type, is about 172 MB.
 - Speed, memory use and battery (step 3).
 - Licences of the Piper voice and ML Kit's terms for a published app.

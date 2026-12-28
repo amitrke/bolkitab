@@ -21,7 +21,7 @@ Uint8List epub(Map<String, String> extra) {
         '</manifest><spine><itemref idref="one"/><itemref idref="two"/>'
         '</spine></package>',
     'OPS/text/chapter one.xhtml':
-        '<html><body><h1>The  Start</h1>'
+        '<html><body><h1>The<br/>Start</h1>'
         '<nav><p>Contents</p></nav>'
         '<div>Loose text <p>First <em>paragraph</em>.</p></div>'
         '<p>***</p><ul><li>An item</li></ul></body></html>',

@@ -61,8 +61,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _load() async {
+    // Apart, so a broken engine never hides the saved book.
     try {
       await _checkEngines();
+    } catch (e) {
+      _say('$e');
+    }
+    try {
       if (await widget.bookFile.exists()) {
         final book = await _parseInBackground(
           await widget.bookFile.readAsBytes(),

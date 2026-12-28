@@ -133,7 +133,8 @@ EpubBook _parse(Uint8List bytes) {
     final blocks = _blocks(body);
     if (blocks.isEmpty) continue;
     final heading = body.querySelector('h1, h2, h3');
-    var title = heading == null ? '' : _collapse(heading.text);
+    // Not heading.text, which joins the words on either side of a <br>.
+    var title = heading == null ? '' : _blocks(heading).join(' ');
     if (title.isEmpty) title = 'Section ${chapters.length + 1}';
     final start = paragraphs.length;
     for (final block in blocks) {
