@@ -196,8 +196,9 @@ jobs:
     if: vars.RELEASE_IOS != 'false' && (inputs.platforms || 'both') != 'android'
     # This repository is private, so macOS minutes are billed (at ten times the
     # Linux rate); RELEASE_IOS = 'false' turns the job off. From April 2027
-    # Apple requires the iOS 27 SDK, which macos-latest (macOS 26) lacks.
-    runs-on: xcode-27
+    # Apple requires the iOS 27 SDK: move to a runner that has it before then.
+    # (voice-notes uses xcode-27, which never picked up this repository's job.)
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       HAS_ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
