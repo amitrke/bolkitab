@@ -18,7 +18,7 @@ Not in the first version: PDFs, scans, DRM-protected books, other languages.
 
 ## Engines
 
-On-device is the free default. A user's own API key is the better-sounding option, as in Voice Notes.
+The user gets all the options and picks them in settings, separately for translation and voice. On-device is the free default. The others use the user's own API key, as in Voice Notes.
 
 | Step | On-device | With the user's own key |
 |---|---|---|
@@ -35,15 +35,14 @@ Flutter, like Voice Notes, reusing its sherpa-onnx and API-key handling where it
 
 ## Steps
 
-1. **Quality test on a PC.** Run the same paragraphs through IndicTrans2 with a Piper voice, and through at least one cloud option. Decide whether the free version is good enough.
-2. **Phone test.** Measure translation and speech time, memory use and download size on a real Android phone.
-3. **Prototype.** EPUB reading, paragraph queue, playback with background audio.
+1. **Prototype.** EPUB reading, paragraph queue, playback with background audio, and a common interface for translation and voice engines, with one of each behind it.
+2. **All engines.** Add the rest of the options in the table and the settings to choose them.
+3. **Phone check.** Measure translation and speech time, memory use and download size for the on-device engines on a real Android phone.
 4. **Release pipeline and store listings.** Follow the Voice Notes model.
 
 ## Open questions
 
-- Is on-device Hindi good enough to listen to for 20 minutes?
-- Which cloud provider gives the best result for the price?
+- Which engine should be preselected among the paid options?
 - Do the model and voice licences allow use in a published app? Check each one before shipping.
 - Are there trademark conflicts for "BolKitab"? Not checked.
 - China mainland availability should be unchecked before release, since its AI content filings are not planned.
