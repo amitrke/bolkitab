@@ -1,52 +1,87 @@
 import 'dart:io';
 
+import 'package:bolkitab/engines/engine.dart';
 import 'package:bolkitab/main.dart';
 import 'package:bolkitab/playback/audio_handler.dart';
 import 'package:bolkitab/reading/paragraph_preparer.dart';
 import 'package:bolkitab/reading/reading_controller.dart';
 import 'package:bolkitab/ui/home_page.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'epub_test.dart' show epub;
 import 'fakes.dart';
 
 void main() {
-  testWidgets('offers the download first, then only asks for a book', (
-    tester,
-  ) async {
+  late Directory folder;
+  setUp(() {
     SharedPreferences.setMockInitialValues({});
-    final translator = FakeTranslator()..ready = false;
-    final voice = FakeVoice();
-    final nowhere = Directory('${Directory.systemTemp.path}/bolkitab-none');
+    folder = Directory.systemTemp.createTempSync('bolkitab');
+  });
+  tearDown(() => folder.deleteSync(recursive: true));
+
+  /// Lets real file IO and the parsing isolate finish.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      if (i >= 8 && find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        return;
+      }
+    }
+  }
+
+  Future<void> start(WidgetTester tester, List<Engine> engines) async {
     final controller = ReadingController(
-      ParagraphPreparer(translator, voice, nowhere),
+      ParagraphPreparer(FakeTranslator(), FakeVoice(), folder),
       FakeOutput(),
     );
-    Future<void> settle() async {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-    }
-
+    final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       BolKitabApp(
         home: HomePage(
           controller: controller,
           handler: ReadingAudioHandler(controller),
-          engines: [translator, voice],
-          bookFile: File('${nowhere.path}/book.epub'),
-          preferences: (await SharedPreferences.getInstance()),
+          engines: engines,
+          bookFile: File('${folder.path}/book.epub'),
+          preferences: preferences,
         ),
       ),
     );
-    await settle();
-    expect(find.text('• Fake translation model'), findsOneWidget);
-    expect(find.text('• Fake voice model'), findsNothing);
-    expect(find.text('Open an EPUB'), findsOneWidget);
+    await settle(tester);
+  }
+
+  testWidgets('offers the download first, then asks for a book', (
+    tester,
+  ) async {
+    await start(tester, [FakeTranslator()..ready = false, FakeVoice()]);
+    expect(find.text('Fake translation model'), findsOneWidget);
+    expect(find.text('Fake voice model'), findsNothing);
+    expect(find.text('Open an EPUB'), findsNothing);
 
     await tester.tap(find.text('Download'));
-    await settle();
+    await settle(tester);
     expect(find.text('Download'), findsNothing);
+    expect(find.text('Open an EPUB'), findsOneWidget);
+  });
+
+  testWidgets('shows the saved book and switches chapter from its title', (
+    tester,
+  ) async {
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    await start(tester, [FakeTranslator(), FakeVoice()]);
+    expect(find.text('A Test Book'), findsOneWidget);
+    expect(find.text('First paragraph.'), findsOneWidget);
+    expect(find.text('Paragraph 1 of 4'), findsOneWidget);
+
+    await tester.tap(find.text('A Test Book'));
+    await settle(tester);
+    await tester.tap(find.text('Section 2'));
+    await settle(tester);
+    expect(find.text('Second file.'), findsOneWidget);
+    expect(find.text('First paragraph.'), findsNothing);
   });
 }

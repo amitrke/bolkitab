@@ -10,13 +10,16 @@ import '../engines/engine.dart';
 import '../epub/epub_book.dart';
 import '../playback/audio_handler.dart';
 import '../reading/reading_controller.dart';
+import 'paragraph_tile.dart';
+import 'player_bar.dart';
+import 'setup_view.dart';
 
 const _positionKey = 'position';
 
 Future<EpubBook> _parseInBackground(Uint8List bytes) =>
     Isolate.run(() => parseEpub(bytes));
 
-/// One screen: open a book, set up the engines once, tap a paragraph to start.
+/// Sets up the engines once, then reads a book from any paragraph.
 class HomePage extends StatefulWidget {
   final ReadingController controller;
   final ReadingAudioHandler handler;
@@ -42,6 +45,8 @@ class _HomePageState extends State<HomePage> {
   int _position = 0;
   List<Engine> _missing = const [];
   String? _setupStatus;
+  double? _setupProgress;
+  String? _setupError;
   bool _busy = true;
   final _currentTile = GlobalKey();
 
@@ -65,17 +70,19 @@ class _HomePageState extends State<HomePage> {
     try {
       await _checkEngines();
     } catch (e) {
-      _say('$e');
+      debugPrint('Engine check failed: $e');
+      _say('Something is wrong with the reading setup. Try reinstalling.');
     }
     try {
       if (await widget.bookFile.exists()) {
         final book = await _parseInBackground(
           await widget.bookFile.readAsBytes(),
         );
-        _show(book, widget.preferences.getInt(_positionKey) ?? 0);
+        _show(book, widget.preferences.getInt(_positionKey) ?? book.start);
       }
     } catch (e) {
-      _say('$e');
+      debugPrint('Opening the saved book failed: $e');
+      _say('Couldn’t open the last book.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -108,6 +115,9 @@ class _HomePageState extends State<HomePage> {
       _chapter = book.chapterOf(_position);
       widget.preferences.setInt(_positionKey, _position);
     }
+    if (state == ReadingState.error) {
+      debugPrint('Reading failed: ${_controller.error}');
+    }
     setState(() {});
     if (state == ReadingState.playing) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _followReading());
@@ -120,7 +130,7 @@ class _HomePageState extends State<HomePage> {
     if (current != null) {
       Scrollable.ensureVisible(
         current,
-        alignment: 0.3,
+        alignment: 0.2,
         duration: const Duration(milliseconds: 300),
       );
     }
@@ -136,30 +146,48 @@ class _HomePageState extends State<HomePage> {
       final book = await _parseInBackground(bytes);
       await _controller.stop();
       await widget.bookFile.writeAsBytes(bytes);
-      await widget.preferences.setInt(_positionKey, 0);
-      _show(book, 0);
+      await widget.preferences.setInt(_positionKey, book.start);
+      _show(book, book.start);
+    } on EpubException catch (e) {
+      debugPrint('$e');
+      _say(e.message);
     } catch (e) {
-      _say('$e');
+      debugPrint('Opening failed: $e');
+      _say('Couldn’t open that file.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _setUp() async {
+    setState(() => _setupError = null);
     try {
       for (final engine in _missing) {
-        setState(() => _setupStatus = 'Setting up ${engine.label}…');
+        setState(() {
+          _setupStatus = 'Downloading…';
+          _setupProgress = null;
+        });
         await engine.prepare(
-          onStatus: (status) {
-            if (mounted) setState(() => _setupStatus = status);
+          onStatus: (status, progress) {
+            if (!mounted) return;
+            setState(() {
+              _setupStatus = status;
+              _setupProgress = progress;
+            });
           },
         );
       }
+      await _checkEngines();
     } catch (e) {
-      _say('$e');
+      debugPrint('Setup failed: $e');
+      if (mounted) {
+        setState(
+          () => _setupError =
+              'The download didn’t finish. Check your connection.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _setupStatus = null);
-      await _checkEngines();
     }
   }
 
@@ -174,10 +202,6 @@ class _HomePageState extends State<HomePage> {
     if (book == null || paragraph < 0 || paragraph >= book.paragraphs.length) {
       return;
     }
-    if (_missing.isNotEmpty) {
-      _say('Download the translation model and voice first.');
-      return;
-    }
     setState(() {
       _position = paragraph;
       _chapter = book.chapterOf(paragraph);
@@ -186,156 +210,183 @@ class _HomePageState extends State<HomePage> {
     _controller.playFrom(paragraph);
   }
 
+  void _playPause() {
+    switch (_controller.state) {
+      case ReadingState.playing || ReadingState.preparing:
+        _controller.pause();
+      case ReadingState.paused:
+        _controller.resume();
+      case ReadingState.idle || ReadingState.error:
+        _start(_position);
+    }
+  }
+
+  Future<void> _pickChapter(EpubBook book) async {
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (var i = 0; i < book.chapters.length; i++)
+                ListTile(
+                  selected: i == _chapter,
+                  title: Text(
+                    book.chapters[i].title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: i == _chapter
+                      ? Icon(Icons.check, color: theme.colorScheme.primary)
+                      : null,
+                  onTap: () => Navigator.pop(context, i),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked != null && mounted) setState(() => _chapter = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final book = _book;
+    if (_busy) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_missing.isNotEmpty) {
+      return Scaffold(
+        body: SetupView(
+          missing: _missing,
+          status: _setupStatus,
+          progress: _setupProgress,
+          error: _setupError,
+          onDownload: _setUp,
+        ),
+      );
+    }
+    if (book == null) return Scaffold(body: _empty());
+    final chapter = book.chapters[_chapter];
+    // The chapter on screen can differ from the one being read.
+    final here = _position - chapter.start;
     return Scaffold(
       appBar: AppBar(
-        title: Text(book?.title ?? 'BolKitab'),
+        title: _title(book),
         actions: [
           IconButton(
-            tooltip: 'Open EPUB',
-            icon: const Icon(Icons.folder_open),
-            onPressed: _busy ? null : _open,
+            tooltip: 'Open another book',
+            icon: const Icon(Icons.folder_open_outlined),
+            onPressed: _open,
           ),
         ],
       ),
-      body: _busy
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                if (_missing.isNotEmpty) _setupCard(),
-                Expanded(
-                  child: book == null
-                      ? Center(
-                          child: FilledButton(
-                            onPressed: _open,
-                            child: const Text('Open an EPUB'),
-                          ),
-                        )
-                      : _paragraphs(book),
-                ),
-              ],
-            ),
-      bottomNavigationBar: book == null || _busy ? null : _controls(),
+      body: ListView.builder(
+        key: ValueKey(_chapter),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: chapter.length,
+        itemBuilder: (context, i) {
+          final index = chapter.start + i;
+          final current = index == _position;
+          return ParagraphTile(
+            key: current ? _currentTile : null,
+            english: book.paragraphs[index],
+            hindi: current && _controller.state != ReadingState.idle
+                ? _controller.hindi
+                : null,
+            current: current,
+            onTap: () => _start(index),
+          );
+        },
+      ),
+      bottomNavigationBar: PlayerBar(
+        state: _controller.state,
+        paragraph: here >= 0 && here < chapter.length ? here : 0,
+        length: chapter.length,
+        onPrevious: () => _start(_position - 1),
+        onPlayPause: _playPause,
+        onNext: () => _start(_position + 1),
+      ),
     );
   }
 
-  Widget _setupCard() => Card(
-    margin: const EdgeInsets.all(12),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('One-time download, to read without internet:'),
-          for (final engine in _missing) Text('• ${engine.setupNote}'),
-          const SizedBox(height: 12),
-          if (_setupStatus == null)
-            FilledButton(onPressed: _setUp, child: const Text('Download'))
-          else ...[
-            Text(_setupStatus!),
-            const LinearProgressIndicator(),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Widget _paragraphs(EpubBook book) {
-    final chapter = book.chapters[_chapter];
+  Widget _title(EpubBook book) {
     final theme = Theme.of(context);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DropdownButton<int>(
-            isExpanded: true,
-            value: _chapter,
-            items: [
-              for (var i = 0; i < book.chapters.length; i++)
-                DropdownMenuItem(
-                  value: i,
-                  child: Text(
-                    book.chapters[i].title,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (i) => setState(() => _chapter = i!),
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            key: ValueKey(_chapter),
-            itemCount: chapter.length,
-            itemBuilder: (context, i) {
-              final index = chapter.start + i;
-              final current = index == _position;
-              final hindi = current && _controller.state != ReadingState.idle
-                  ? _controller.hindi
-                  : null;
-              return ListTile(
-                key: current ? _currentTile : null,
-                selected: current,
-                selectedTileColor: theme.colorScheme.secondaryContainer,
-                title: Text(book.paragraphs[index]),
-                subtitle: hindi == null ? null : Text(hindi),
-                onTap: () => _start(index),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _controls() {
-    final state = _controller.state;
-    final playing =
-        state == ReadingState.playing || state == ReadingState.preparing;
-    return BottomAppBar(
-      height: 120,
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return InkWell(
+      onTap: () => _pickChapter(book),
+      borderRadius: BorderRadius.circular(8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            switch (state) {
-              ReadingState.preparing => 'Translating…',
-              ReadingState.error => _controller.error ?? 'Something went wrong',
-              _ => 'Tap a paragraph to start there',
-            },
+            book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: 'Previous paragraph',
-                icon: const Icon(Icons.skip_previous),
-                onPressed: () => _start(_position - 1),
+              Flexible(
+                child: Text(
+                  book.chapters[_chapter].title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
               ),
-              IconButton.filled(
-                tooltip: playing ? 'Pause' : 'Play',
-                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                onPressed: () {
-                  if (playing) {
-                    _controller.pause();
-                  } else if (state == ReadingState.paused) {
-                    _controller.resume();
-                  } else {
-                    _start(_position);
-                  }
-                },
-              ),
-              IconButton(
-                tooltip: 'Next paragraph',
-                icon: const Icon(Icons.skip_next),
-                onPressed: () => _start(_position + 1),
-              ),
+              Icon(Icons.expand_more, size: 18, color: muted),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _empty() {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.menu_book_outlined,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No book yet',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Choose an English EPUB without DRM. It stays on this phone.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _open,
+              icon: const Icon(Icons.folder_open_outlined),
+              label: const Text('Open an EPUB'),
+            ),
+          ],
+        ),
       ),
     );
   }

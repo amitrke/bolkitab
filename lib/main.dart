@@ -11,6 +11,7 @@ import 'playback/audio_handler.dart';
 import 'reading/paragraph_preparer.dart';
 import 'reading/reading_controller.dart';
 import 'ui/home_page.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,11 +47,8 @@ class BolKitabApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'BolKitab',
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    darkTheme: ThemeData(
-      colorSchemeSeed: Colors.indigo,
-      brightness: Brightness.dark,
-    ),
+    theme: buildTheme(Brightness.light),
+    darkTheme: buildTheme(Brightness.dark),
     home: home,
   );
 }

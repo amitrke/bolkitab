@@ -40,7 +40,7 @@ class PiperVoice implements VoiceEngine {
   Future<bool> isReady() async => (await _dir()).exists();
 
   @override
-  Future<void> prepare({void Function(String status)? onStatus}) async {
+  Future<void> prepare({SetupStatus? onStatus}) async {
     if (await isReady()) return;
     var shown = -1;
     await installModel(
@@ -50,11 +50,11 @@ class PiperVoice implements VoiceEngine {
         final percent = received * 100 ~/ _archive.size;
         if (percent == shown) return;
         shown = percent;
-        onStatus?.call(
-          percent < 100
-              ? 'Downloading the voice… $percent%'
-              : 'Unpacking the voice…',
-        );
+        if (percent < 100) {
+          onStatus?.call('Downloading the voice… $percent%', percent / 100);
+        } else {
+          onStatus?.call('Unpacking the voice…', null);
+        }
       },
     );
   }

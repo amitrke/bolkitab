@@ -28,6 +28,16 @@ The release build needs `android/app/proguard-rules.pro` and
 `android/app/src/main/res/raw/keep.xml`. Without them translation fails, and
 background playback fails with no message on screen.
 
+The screens use Voice Notes' theme (`lib/ui/theme.dart`). The download, reader,
+chapter sheet and notification were checked on the emulator, and the reader in
+dark mode. A new book opens at its own start-of-text mark, or else at a heading
+such as Prologue or Chapter.
+
+## Known gaps
+
+- Reopening the app restores the place but shows the top of the chapter until
+  you press play.
+
 ## Must settle before any release
 
 - **espeak-ng licence.** Piper voices need espeak-ng, which is GPL-3.

@@ -18,8 +18,7 @@ class FakeTranslator implements TranslationEngine {
   @override
   Future<bool> isReady() async => ready;
   @override
-  Future<void> prepare({void Function(String status)? onStatus}) async =>
-      ready = true;
+  Future<void> prepare({SetupStatus? onStatus}) async => ready = true;
   @override
   Future<String> translate(String english) async {
     if (english == failOn) throw Exception('cannot translate');
@@ -45,7 +44,7 @@ class FakeVoice implements VoiceEngine {
   @override
   Future<bool> isReady() async => true;
   @override
-  Future<void> prepare({void Function(String status)? onStatus}) async {}
+  Future<void> prepare({SetupStatus? onStatus}) async {}
   @override
   Future<void> synthesize(String hindi, String outputPath) async {
     spoken.add(hindi);

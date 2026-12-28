@@ -59,6 +59,19 @@ void main() {
     expect(book.chapterOf(4), 1);
   });
 
+  test('a new book starts past the front matter', () {
+    const page = '<html><body><h1>';
+    const end = '</h1><p>Text.</p></body></html>';
+    final book = parseEpub(
+      epub({
+        'OPS/text/chapter one.xhtml': '${page}Copyright$end',
+        'OPS/text/two.xhtml': '${page}Prologue$end',
+      }),
+    );
+    expect(book.start, 2);
+    expect(parseEpub(epub({})).start, 0);
+  });
+
   test('refuses a DRM-protected book', () {
     final bytes = epub({
       'META-INF/encryption.xml': encrypted(

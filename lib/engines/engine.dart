@@ -1,3 +1,7 @@
+/// Progress of a setup: what is happening, and how far along from 0 to 1, or
+/// null when that is unknown.
+typedef SetupStatus = void Function(String status, double? progress);
+
 /// What translation and voice engines share. An engine may need a one-time
 /// setup (a model download, or later an API key) before it can be used.
 abstract interface class Engine {
@@ -11,7 +15,7 @@ abstract interface class Engine {
   Future<bool> isReady();
 
   /// Downloads whatever is missing. Does nothing when already ready.
-  Future<void> prepare({void Function(String status)? onStatus});
+  Future<void> prepare({SetupStatus? onStatus});
 
   Future<void> dispose();
 }

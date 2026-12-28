@@ -30,7 +30,16 @@ class EpubBook {
   final String author;
   final List<Chapter> chapters;
   final List<String> paragraphs;
-  const EpubBook(this.title, this.author, this.chapters, this.paragraphs);
+
+  /// Where a newly opened book starts: past the cover, copyright and contents.
+  final int start;
+  const EpubBook(
+    this.title,
+    this.author,
+    this.chapters,
+    this.paragraphs, {
+    this.start = 0,
+  });
 
   int chapterOf(int paragraph) {
     for (var i = chapters.length - 1; i >= 0; i--) {
@@ -123,8 +132,31 @@ EpubBook _parse(Uint8List bytes) {
     }
   }
 
+  // The book's own mark for where its text begins, when it has one.
+  String? textStart;
+  for (final ref in all('reference')) {
+    final href = ref.getAttribute('href');
+    if (ref.getAttribute('type') == 'text' && href != null) {
+      textStart = resolve(opfPath, href);
+    }
+  }
+  for (final item in all('item')) {
+    final href = item.getAttribute('href');
+    final properties = item.getAttribute('properties') ?? '';
+    if (href == null || !properties.split(' ').contains('nav')) continue;
+    final navPath = resolve(opfPath, href);
+    final link = html
+        .parse(read(navPath) ?? '')
+        .querySelectorAll('a')
+        .where((a) => a.attributes['epub:type'] == 'bodymatter')
+        .firstOrNull
+        ?.attributes['href'];
+    if (link != null) textStart = resolve(navPath, link);
+  }
+
   final chapters = <Chapter>[];
   final paragraphs = <String>[];
+  int? markedStart;
   for (final path in spine) {
     final source = read(path);
     if (source == null) continue;
@@ -137,6 +169,7 @@ EpubBook _parse(Uint8List bytes) {
     var title = heading == null ? '' : _blocks(heading).join(' ');
     if (title.isEmpty) title = 'Section ${chapters.length + 1}';
     final start = paragraphs.length;
+    if (path == textStart) markedStart = start;
     for (final block in blocks) {
       paragraphs.addAll(splitLong(block));
     }
@@ -148,11 +181,17 @@ EpubBook _parse(Uint8List bytes) {
 
   String meta(String name) => _collapse(all(name).firstOrNull?.innerText ?? '');
   final title = meta('title');
+  // Otherwise the first heading that sounds like the start of the text.
+  final start =
+      markedStart ??
+      chapters.where((c) => _opening.hasMatch(c.title)).firstOrNull?.start ??
+      0;
   return EpubBook(
     title.isEmpty ? 'Untitled' : title,
     meta('creator'),
     chapters,
     paragraphs,
+    start: start,
   );
 }
 
@@ -176,6 +215,10 @@ const _blockTags = {
   'header', 'hr', 'li', 'main', 'ol', 'p', 'pre', 'section', 'table', 'td',
   'th', 'tr', 'ul', //
 };
+final _opening = RegExp(
+  r'^(prologue|preface|foreword|introduction|chapter\b|part\b|(1|one|i)\b)',
+  caseSensitive: false,
+);
 const _skippedTags = {'script', 'style', 'nav', 'svg', 'math'};
 final _speakable = RegExp(r'[\p{L}\p{N}]', unicode: true);
 

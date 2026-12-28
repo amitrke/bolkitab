@@ -21,9 +21,9 @@ class MlKitTranslation implements TranslationEngine {
       _models.isModelDownloaded(TranslateLanguage.hindi.bcpCode);
 
   @override
-  Future<void> prepare({void Function(String status)? onStatus}) async {
+  Future<void> prepare({SetupStatus? onStatus}) async {
     if (await isReady()) return;
-    onStatus?.call('Downloading the translation model…');
+    onStatus?.call('Downloading the translation model…', null);
     final ok = await _models.downloadModel(
       TranslateLanguage.hindi.bcpCode,
       isWifiRequired: false,

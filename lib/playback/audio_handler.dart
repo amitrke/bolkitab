@@ -56,6 +56,7 @@ class ReadingAudioHandler extends BaseAudioHandler {
         androidNotificationChannelId: 'com.subnext.bolkitab.playback',
         androidNotificationChannelName: 'Reading aloud',
         androidNotificationOngoing: true,
+        androidNotificationIcon: 'drawable/ic_notification',
       ),
     );
     session.becomingNoisyEventStream.listen((_) => controller.pause());
@@ -98,7 +99,8 @@ class ReadingAudioHandler extends BaseAudioHandler {
           MediaControl.skipToPrevious,
           playing ? MediaControl.pause : MediaControl.play,
           MediaControl.skipToNext,
-          MediaControl.stop,
+          // The plugin's own stop icon fills the whole button.
+          MediaControl.stop.copyWith(androidIcon: 'drawable/ic_stop'),
         ],
         androidCompactActionIndices: const [0, 1, 2],
         playing: playing,
