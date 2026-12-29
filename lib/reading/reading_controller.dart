@@ -12,6 +12,9 @@ abstract interface class AudioOutput {
   Future<void> pause();
   Future<void> stop();
 
+  /// How fast to play, 1 being as spoken.
+  Future<void> setSpeed(double speed);
+
   /// Completes when the loaded file has played to the end, or is stopped.
   Future<void> finished();
 }

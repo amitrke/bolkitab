@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engines/engine.dart';
+import '../engines/system_voice.dart';
 
 /// The one-time download, shown before anything else.
 class SetupView extends StatelessWidget {
@@ -14,8 +15,8 @@ class SetupView extends StatelessWidget {
   final String? error;
   final VoidCallback onDownload;
 
-  /// Leaves this screen for an engine that needs no new download.
-  final VoidCallback? onUseDefault;
+  /// Other ways off this screen, by button label.
+  final Map<String, VoidCallback> alternatives;
   const SetupView({
     super.key,
     required this.missing,
@@ -23,7 +24,7 @@ class SetupView extends StatelessWidget {
     required this.progress,
     required this.error,
     required this.onDownload,
-    this.onUseDefault,
+    this.alternatives = const {},
   });
 
   @override
@@ -54,8 +55,7 @@ class SetupView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'BolKitab needs a one-time download. After that it reads '
-                  'without internet.',
+                  'BolKitab needs these once, before it can read.',
                   style: muted,
                 ),
                 const SizedBox(height: 24),
@@ -101,13 +101,17 @@ class SetupView extends StatelessWidget {
                   ],
                   FilledButton(
                     onPressed: onDownload,
-                    child: Text(error == null ? 'Download' : 'Try again'),
-                  ),
-                  if (onUseDefault != null)
-                    TextButton(
-                      onPressed: onUseDefault,
-                      child: const Text('Use Google ML Kit instead'),
+                    // The app cannot fetch a phone's voice, only look again.
+                    child: Text(
+                      missing.every((engine) => engine is SystemVoice)
+                          ? 'Check again'
+                          : error == null
+                          ? 'Download'
+                          : 'Try again',
                     ),
+                  ),
+                  for (final MapEntry(:key, :value) in alternatives.entries)
+                    TextButton(onPressed: value, child: Text(key)),
                 ],
               ],
             ),

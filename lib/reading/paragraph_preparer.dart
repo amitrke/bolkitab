@@ -30,7 +30,7 @@ class Superseded implements Exception {}
 class ParagraphPreparer {
   /// Change only while nothing is being prepared; see [idle].
   TranslationEngine translator;
-  final VoiceEngine voice;
+  VoiceEngine voice;
   final Directory cache;
   ParagraphPreparer(this.translator, this.voice, this.cache);
 
@@ -125,12 +125,13 @@ class ParagraphPreparer {
         await File(part).writeAsString(hindi);
       });
     }
+    final speaker = voice;
     final audio = p.join(
       cache.path,
-      '${_key('${voice.id}\n$hindi')}.${voice.fileExtension}',
+      '${_key('${speaker.id}\n$hindi')}.${speaker.fileExtension}',
     );
     if (!await File(audio).exists()) {
-      await _atomically(audio, (part) => voice.synthesize(hindi, part));
+      await _atomically(audio, (part) => speaker.synthesize(hindi, part));
     }
     return PreparedParagraph(hindi, audio);
   }

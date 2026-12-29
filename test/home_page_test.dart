@@ -21,6 +21,13 @@ class OtherTranslator extends FakeTranslator {
   String get label => 'Other translator';
 }
 
+class OtherVoice extends FakeVoice {
+  @override
+  String get id => 'other-voice';
+  @override
+  String get label => 'Other voice';
+}
+
 void main() {
   late Directory folder;
   setUp(() {
@@ -46,11 +53,12 @@ void main() {
     WidgetTester tester,
     List<Engine> engines, {
     List<TranslationEngine> translators = const [],
+    List<VoiceEngine> voices = const [],
   }) async {
     final controller = ReadingController(
       ParagraphPreparer(
         engines.whereType<TranslationEngine>().first,
-        FakeVoice(),
+        engines.whereType<VoiceEngine>().first,
         folder,
       ),
       FakeOutput(),
@@ -63,6 +71,7 @@ void main() {
           handler: ReadingAudioHandler(controller),
           engines: engines,
           translators: translators,
+          voices: voices,
           bookFile: File('${folder.path}/book.epub'),
           preferences: preferences,
         ),
@@ -85,13 +94,24 @@ void main() {
     expect(find.text('Open an EPUB'), findsOneWidget);
   });
 
+  testWidgets('leaves a missing voice for one that is there', (tester) async {
+    final phone = FakeVoice()..ready = false;
+    final download = OtherVoice();
+    await start(tester, [FakeTranslator(), phone], voices: [phone, download]);
+    await tester.tap(find.text('Use Other voice instead'));
+    await settle(tester);
+    expect(find.text('Open an EPUB'), findsOneWidget);
+  });
+
   testWidgets('switches to another translator and back', (tester) async {
     File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
     final other = OtherTranslator()..ready = false;
     final first = FakeTranslator();
     await start(tester, [first, FakeVoice()], translators: [first, other]);
 
-    await tester.tap(find.byTooltip('Choose translator'));
+    await tester.tap(find.byTooltip('Listening settings'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Other translator'));
     await settle(tester);
     await tester.tap(find.text('Other translator'));
     await settle(tester);
@@ -100,6 +120,21 @@ void main() {
     await tester.tap(find.text('Use Google ML Kit instead'));
     await settle(tester);
     expect(find.text('First paragraph.'), findsOneWidget);
+  });
+
+  testWidgets('keeps the chosen speed and text size', (tester) async {
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    await start(tester, [FakeTranslator(), FakeVoice()]);
+    await tester.tap(find.byTooltip('Listening settings'));
+    await settle(tester);
+    await tester.tap(find.text('1.25×'));
+    await tester.tap(find.text('Large'));
+    await settle(tester);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getDouble('speed'), 1.25);
+    expect(preferences.getDouble('textSize'), 1.25);
+    final page = tester.widget<HomePage>(find.byType(HomePage));
+    expect((page.controller.output as FakeOutput).speed, 1.25);
   });
 
   testWidgets('corrects a person in the book', (tester) async {

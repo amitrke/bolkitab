@@ -31,6 +31,9 @@ class PlayerOutput implements AudioOutput {
   Future<void> stop() => player.stop();
 
   @override
+  Future<void> setSpeed(double speed) => player.setSpeed(speed);
+
+  @override
   Future<void> finished() => player.processingStateStream.firstWhere(
     (s) => s == ProcessingState.completed || s == ProcessingState.idle,
   );

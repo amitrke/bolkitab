@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -16,10 +17,14 @@ import 'paragraph_tile.dart';
 import 'people_page.dart';
 import 'key_dialog.dart';
 import 'player_bar.dart';
+import 'settings_sheet.dart';
 import 'setup_view.dart';
 
 const _positionKey = 'position';
 const _translatorKey = 'translator';
+const _voiceKey = 'voice';
+const _speedKey = 'speed';
+const _textSizeKey = 'textSize';
 
 Future<EpubBook> _parseInBackground(Uint8List bytes) =>
     Isolate.run(() => parseEpub(bytes));
@@ -35,6 +40,9 @@ class HomePage extends StatefulWidget {
   /// The translators this phone can run, the default first. With fewer than
   /// two there is nothing to choose.
   final List<TranslationEngine> translators;
+
+  /// The voices to choose from, the default first.
+  final List<VoiceEngine> voices;
   const HomePage({
     super.key,
     required this.controller,
@@ -43,6 +51,7 @@ class HomePage extends StatefulWidget {
     required this.bookFile,
     required this.preferences,
     this.translators = const [],
+    this.voices = const [],
   });
 
   @override
@@ -62,10 +71,14 @@ class _HomePageState extends State<HomePage> {
 
   ReadingController get _controller => widget.controller;
 
-  /// [HomePage.engines] with the chosen translator in its place.
+  /// [HomePage.engines] with the chosen translator and voice in their places.
   List<Engine> get _engines => [
     for (final engine in widget.engines)
-      engine is TranslationEngine ? _controller.preparer.translator : engine,
+      switch (engine) {
+        TranslationEngine() => _controller.preparer.translator,
+        VoiceEngine() => _controller.preparer.voice,
+        _ => engine,
+      },
   ];
 
   @override
@@ -90,6 +103,11 @@ class _HomePageState extends State<HomePage> {
         _controller.preparer.translator = translator;
       }
     }
+    final voice = widget.preferences.getString(_voiceKey);
+    for (final candidate in widget.voices) {
+      if (candidate.id == voice) _controller.preparer.voice = candidate;
+    }
+    unawaited(_controller.output.setSpeed(_speed));
     // Apart, so a broken engine never hides the saved book.
     try {
       await _checkEngines();
@@ -228,8 +246,9 @@ class _HomePageState extends State<HomePage> {
       debugPrint('Setup failed: $e');
       if (mounted) {
         setState(
-          () => _setupError =
-              'The download didn’t finish. Check your connection.',
+          () => _setupError = e is EngineException
+              ? e.message
+              : 'The download didn’t finish. Check your connection.',
         );
       }
     } finally {
@@ -261,6 +280,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _useVoice(VoiceEngine voice) async {
+    final previous = _controller.preparer.voice;
+    if (voice == previous) return;
+    setState(() => _busy = true);
+    try {
+      await _controller.stop();
+      await _controller.preparer.idle;
+      await previous.dispose();
+      _controller.preparer.voice = voice;
+      _setupError = null;
+      await widget.preferences.setString(_voiceKey, voice.id);
+      await _checkEngines();
+    } catch (e) {
+      debugPrint('Switching voice failed: $e');
+      _say('Couldn’t switch the voice.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Returns whether something was saved.
   Future<bool> _editKey(KeyedTranslator translator) async {
     final saved = await showDialog<bool>(
@@ -275,53 +314,37 @@ class _HomePageState extends State<HomePage> {
     return true;
   }
 
-  Future<void> _pickTranslator() async {
-    final current = _controller.preparer.translator;
-    final took = _controller.preparer.lastTranslationTime;
-    final picked = await showModalBottomSheet<TranslationEngine>(
+  double get _speed => widget.preferences.getDouble(_speedKey) ?? 1;
+
+  double get _textSize => widget.preferences.getDouble(_textSizeKey) ?? 1;
+
+  Future<void> _openSettings() async {
+    final picked = await showModalBottomSheet<Engine>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final translator in widget.translators)
-              ListTile(
-                selected: translator == current,
-                title: Text(translator.label),
-                subtitle: Text(translator.description),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (translator == current) const Icon(Icons.check),
-                    if (translator is KeyedTranslator &&
-                        translator.apiKey.isNotEmpty)
-                      IconButton(
-                        tooltip: 'Change key or model',
-                        icon: const Icon(Icons.key_outlined),
-                        onPressed: () async {
-                          Navigator.pop(context);
-                          await _editKey(translator);
-                        },
-                      ),
-                  ],
-                ),
-                onTap: () => Navigator.pop(context, translator),
-              ),
-            if (took != null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Last paragraph took '
-                  '${(took.inMilliseconds / 1000).toStringAsFixed(1)} s '
-                  'to translate.',
-                ),
-              ),
-          ],
-        ),
+      isScrollControlled: true,
+      builder: (context) => SettingsSheet(
+        speed: _speed,
+        textSize: _textSize,
+        onSpeed: (speed) {
+          widget.preferences.setDouble(_speedKey, speed);
+          _controller.output.setSpeed(speed);
+        },
+        onTextSize: (size) {
+          widget.preferences.setDouble(_textSizeKey, size);
+          setState(() {});
+        },
+        voices: widget.voices,
+        translators: widget.translators,
+        voice: _controller.preparer.voice,
+        translator: _controller.preparer.translator,
+        onEditKey: _editKey,
+        took: _controller.preparer.lastTranslationTime,
       ),
     );
-    if (picked != null && mounted) await _use(picked);
+    if (!mounted) return;
+    if (picked is TranslationEngine) await _use(picked);
+    if (picked is VoiceEngine) await _useVoice(picked);
   }
 
   void _say(String message) {
@@ -403,11 +426,15 @@ class _HomePageState extends State<HomePage> {
           progress: _setupProgress,
           error: _setupError,
           onDownload: _setUp,
-          onUseDefault:
-              widget.translators.isNotEmpty &&
-                  _controller.preparer.translator != widget.translators.first
-              ? () => _use(widget.translators.first)
-              : null,
+          alternatives: {
+            if (widget.translators.isNotEmpty &&
+                _controller.preparer.translator != widget.translators.first)
+              'Use Google ML Kit instead': () => _use(widget.translators.first),
+            for (final voice in widget.voices)
+              if (voice != _controller.preparer.voice &&
+                  _missing.contains(_controller.preparer.voice))
+                'Use ${voice.label} instead': () => _useVoice(voice),
+          },
         ),
       );
     }
@@ -419,12 +446,11 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: _title(book),
         actions: [
-          if (widget.translators.length > 1)
-            IconButton(
-              tooltip: 'Choose translator',
-              icon: const Icon(Icons.translate),
-              onPressed: _pickTranslator,
-            ),
+          IconButton(
+            tooltip: 'Listening settings',
+            icon: const Icon(Icons.tune),
+            onPressed: _openSettings,
+          ),
           if (_controller.preparer.translator is ContextualTranslator)
             IconButton(
               tooltip: 'People in this book',
@@ -438,23 +464,31 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: ListView.builder(
-        key: ValueKey(_chapter),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: chapter.length,
-        itemBuilder: (context, i) {
-          final index = chapter.start + i;
-          final current = index == _position;
-          return ParagraphTile(
-            key: current ? _currentTile : null,
-            english: book.paragraphs[index],
-            hindi: current && _controller.state != ReadingState.idle
-                ? _controller.hindi
-                : null,
-            current: current,
-            onTap: () => _start(index),
-          );
-        },
+      body: MediaQuery(
+        // The reader's choice on top of the phone's own text size.
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1) * _textSize,
+          ),
+        ),
+        child: ListView.builder(
+          key: ValueKey(_chapter),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          itemCount: chapter.length,
+          itemBuilder: (context, i) {
+            final index = chapter.start + i;
+            final current = index == _position;
+            return ParagraphTile(
+              key: current ? _currentTile : null,
+              english: book.paragraphs[index],
+              hindi: current && _controller.state != ReadingState.idle
+                  ? _controller.hindi
+                  : null,
+              current: current,
+              onTap: () => _start(index),
+            );
+          },
+        ),
       ),
       bottomNavigationBar: PlayerBar(
         state: _controller.state,

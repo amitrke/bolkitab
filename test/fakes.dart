@@ -43,7 +43,10 @@ class FakeTranslator implements TranslationEngine {
 }
 
 class FakeVoice implements VoiceEngine {
+  @override
+  String get description => '';
   final spoken = <String>[];
+  bool ready = true;
 
   @override
   String get id => 'fake-voice';
@@ -54,7 +57,7 @@ class FakeVoice implements VoiceEngine {
   @override
   String get fileExtension => 'wav';
   @override
-  Future<bool> isReady() async => true;
+  Future<bool> isReady() async => ready;
   @override
   Future<void> prepare({SetupStatus? onStatus}) async {}
   @override
@@ -69,6 +72,10 @@ class FakeVoice implements VoiceEngine {
 
 /// Records what was played; [finish] ends the current file.
 class FakeOutput implements AudioOutput {
+  double speed = 1;
+  @override
+  Future<void> setSpeed(double value) async => speed = value;
+
   final played = <String>[];
   bool playing = false;
   String? _loaded;

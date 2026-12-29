@@ -52,4 +52,4 @@ Repository variables (already set): `ANDROID_UPLOAD_KEY_ALIAS`,
 `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`. Optional:
 `RELEASE_ANDROID` or `RELEASE_IOS` set to `false` skips that store.
 
-The repository is private, so the iOS job's macOS minutes are billed.
+The repository is public, so its Actions minutes are free.

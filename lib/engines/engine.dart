@@ -64,6 +64,9 @@ class EngineException implements Exception {
 }
 
 abstract interface class VoiceEngine implements Engine {
+  /// One line for the person choosing between voices.
+  String get description;
+
   /// Extension of the files [synthesize] writes, without the dot.
   String get fileExtension;
 

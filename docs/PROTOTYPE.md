@@ -7,7 +7,7 @@ Translations and audio are saved on the phone.
 | Interface (`lib/engines/engine.dart`) | Engine behind it |
 |---|---|
 | `TranslationEngine` | Google ML Kit, on the phone (`hi` model, about 30 MB) |
-| `VoiceEngine` | Piper `hi_IN-pratham-medium` through sherpa-onnx (about 65 MB) |
+| `VoiceEngine` | The phone's Hindi voice; or a download, Piper `pratham` or `priyamvada` through sherpa-onnx (about 65 MB each) |
 
 Neither model is in the app. It lists both downloads and fetches them when you
 tap **Download**.
@@ -53,6 +53,14 @@ use. A test with a real key on a PC: about 6 s for ten short paragraphs, good
 grammar, and wrong gender when it is only revealed in later text. Not tried in
 the app.
 
+## Listening settings
+
+Reading speed (0.75 to 2 times, applied at playback) and text size (on top of
+the phone's own) are chosen beside the voice and translator. An Android phone
+with several Hindi voices lists each. Tried on an emulator, which has no Hindi
+voice: the phone's speech was checked with an English one standing in, and
+Priyamvada has not been downloaded or heard.
+
 ## People in the book
 
 With a translator that takes instructions (Gemma, NVIDIA), each block of ten
@@ -74,13 +82,16 @@ Test builds: see [RELEASING.md](RELEASING.md).
 
 ## Must settle before any release
 
-- **espeak-ng licence.** Piper voices need espeak-ng, which is GPL-3.
-  sherpa-onnx 2.x removed it, so the app pins 1.13.8, which still includes it.
-  Shipping that way puts GPL obligations on the app, and GPL is widely held to
-  conflict with the App Store's terms. Choices: accept it (Android only, with
-  source published), replace the Hindi text-to-sounds step on sherpa-onnx 2.x,
-  or use a different on-device voice, such as the phone's own.
-- Licence of the Piper voice itself, and ML Kit's terms.
+- **espeak-ng licence.** The phone's own Hindi voice is now the default and
+  nothing is bundled to read with, but the optional Piper downloads need
+  espeak-ng, which is GPL-3 and ships inside the app (sherpa-onnx 1.13.8, the
+  last with it). The source is public under GPL-3.0, but the app also contains
+  Google ML Kit, which is proprietary and not generally compatible with GPL
+  code: still unsettled. GPL is also widely held to conflict with
+  the App Store's terms.
+- The training data of both Piper voices is CC BY-NC-SA 4.0: the app must stay
+  non-commercial and credit the voice (shown in the voice picker).
+- ML Kit's terms.
 
 ## Not verified
 
