@@ -45,8 +45,10 @@ YouTube as unlisted; the link is entered in Play Console and left out here.
 
 ## Before production
 
-- Listen to a chapter on a real phone, with the phone's voice, and try
-  background playback. Gemma and the Priyamvada voice have never run on one.
+- Done: the latest internal testing build (`b46935b`) reads aloud properly on
+  a real Android or iOS phone, as reported on 29 December 2026. Still worth
+  trying: background playback with the screen locked. Gemma and the Priyamvada
+  voice have not been confirmed on a phone.
 - Licences: see "Must settle before any release" in
   [PROTOTYPE.md](PROTOTYPE.md).
 - The first release is made by hand in Play Console: internal testing, then
