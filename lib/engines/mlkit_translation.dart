@@ -17,6 +17,9 @@ class MlKitTranslation implements TranslationEngine {
   String get setupNote => 'English to Hindi translation model, about 30 MB';
 
   @override
+  String get description => 'Fast and small. Translates each paragraph alone.';
+
+  @override
   bool get usesContext => false;
 
   @override

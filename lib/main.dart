@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'engines/engine.dart';
 import 'engines/gemma_translation.dart';
 import 'engines/mlkit_translation.dart';
+import 'engines/nvidia_translation.dart';
 import 'engines/piper_voice.dart';
 import 'playback/audio_handler.dart';
 import 'reading/paragraph_preparer.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   final translators = <TranslationEngine>[
     translator,
     if (await GemmaTranslation.isSupported()) GemmaTranslation(),
+    await NvidiaTranslation.load(),
   ];
   final controller = ReadingController(
     ParagraphPreparer(

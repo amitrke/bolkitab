@@ -17,6 +17,8 @@ class FakeTranslator implements TranslationEngine {
   @override
   String get setupNote => 'Fake translation model';
   @override
+  String get description => 'Translates nothing';
+  @override
   bool get usesContext => false;
   @override
   Future<bool> isReady() async => ready;

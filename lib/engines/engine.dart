@@ -21,12 +21,36 @@ abstract interface class Engine {
 }
 
 abstract interface class TranslationEngine implements Engine {
+  /// One line for the person choosing between translators.
+  String get description;
+
   /// Whether [translate] reads `earlier`, so the same paragraph can come out
   /// differently in another place.
   bool get usesContext;
 
   /// English to Hindi. [earlier] is the book's text just before [english].
   Future<String> translate(String english, {List<String> earlier});
+}
+
+/// An online translator that works with the user's own API key.
+abstract interface class KeyedTranslator implements TranslationEngine {
+  String get apiKey;
+  String get model;
+
+  /// Shown where the key is typed: where to get one and what gets sent.
+  String get keyNote;
+
+  /// An empty [apiKey] removes the key; an empty [model] picks the default.
+  Future<void> save({required String apiKey, required String model});
+}
+
+/// A failure with a message fit to show.
+class EngineException implements Exception {
+  final String message;
+  const EngineException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 abstract interface class VoiceEngine implements Engine {

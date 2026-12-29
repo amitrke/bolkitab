@@ -43,6 +43,14 @@ also misspelt names and made grammar mistakes. **Not yet run on a phone**: the
 emulator is x86_64, which the runtime does not ship for, so download, loading,
 speed, memory and playback with the screen off are all unverified.
 
+## NVIDIA translator (your own key)
+
+Chosen with the translate button, on any phone. Calls NVIDIA's hosted
+chat completions with the same context as Gemma; the default model is Nemotron 3
+Ultra, whose card lists Hindi, and the name is editable. The key stays in the
+phone's secure storage and out of backups. NVIDIA's free access is for trial
+use. **Not yet run with a real key**: Hindi quality and speed are unknown.
+
 ## Known gaps
 
 - Reopening the app restores the place but shows the top of the chapter until

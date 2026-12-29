@@ -42,6 +42,10 @@ class ReadingController extends ChangeNotifier {
   ReadingState get state => _state;
   String? get hindi => _hindi;
   String? get error => _error;
+
+  /// What went wrong, behind [error].
+  Object? get cause => _cause;
+  Object? _cause;
   int get length => _paragraphs.length;
 
   set paragraphs(List<String> value) {
@@ -130,6 +134,7 @@ class ReadingController extends ChangeNotifier {
       if (run != _run) return;
       _active = false;
       _error = '$e';
+      _cause = e;
       _set(ReadingState.error);
     }
   }

@@ -11,6 +11,7 @@ import '../epub/epub_book.dart';
 import '../playback/audio_handler.dart';
 import '../reading/reading_controller.dart';
 import 'paragraph_tile.dart';
+import 'key_dialog.dart';
 import 'player_bar.dart';
 import 'setup_view.dart';
 
@@ -80,7 +81,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _load() async {
     final saved = widget.preferences.getString(_translatorKey);
     for (final translator in widget.translators) {
-      if (translator.id == saved) _controller.preparer.translator = translator;
+      // A removed key falls back to the default translator.
+      if (translator.id == saved &&
+          (translator is! KeyedTranslator || translator.apiKey.isNotEmpty)) {
+        _controller.preparer.translator = translator;
+      }
     }
     // Apart, so a broken engine never hides the saved book.
     try {
@@ -133,6 +138,8 @@ class _HomePageState extends State<HomePage> {
     }
     if (state == ReadingState.error) {
       debugPrint('Reading failed: ${_controller.error}');
+      final cause = _controller.cause;
+      if (cause is EngineException) _say(cause.message);
     }
     setState(() {});
     if (state == ReadingState.playing) {
@@ -209,6 +216,9 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _use(TranslationEngine translator) async {
     final previous = _controller.preparer.translator;
+    if (translator is KeyedTranslator && translator.apiKey.isEmpty) {
+      if (!await _editKey(translator) || translator.apiKey.isEmpty) return;
+    }
     if (translator == previous) return;
     setState(() => _busy = true);
     try {
@@ -228,6 +238,20 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Returns whether something was saved.
+  Future<bool> _editKey(KeyedTranslator translator) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => KeyDialog(translator: translator),
+    );
+    if (saved != true || !mounted) return false;
+    final preparer = _controller.preparer;
+    if (preparer.translator == translator && translator.apiKey.isEmpty) {
+      await _use(widget.translators.first);
+    }
+    return true;
+  }
+
   Future<void> _pickTranslator() async {
     final current = _controller.preparer.translator;
     final took = _controller.preparer.lastTranslationTime;
@@ -242,15 +266,23 @@ class _HomePageState extends State<HomePage> {
               ListTile(
                 selected: translator == current,
                 title: Text(translator.label),
-                subtitle: Text(
-                  translator.usesContext
-                      ? 'Experimental. Follows who is speaking. Slower, '
-                            '2.6 GB download.'
-                      : 'Fast and small. Translates each paragraph alone.',
+                subtitle: Text(translator.description),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (translator == current) const Icon(Icons.check),
+                    if (translator is KeyedTranslator &&
+                        translator.apiKey.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Change key or model',
+                        icon: const Icon(Icons.key_outlined),
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          await _editKey(translator);
+                        },
+                      ),
+                  ],
                 ),
-                trailing: translator == current
-                    ? const Icon(Icons.check)
-                    : null,
                 onTap: () => Navigator.pop(context, translator),
               ),
             if (took != null)

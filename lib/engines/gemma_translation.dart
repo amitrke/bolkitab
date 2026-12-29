@@ -7,27 +7,7 @@ import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 
 import 'engine.dart';
-
-const _system =
-    'You translate English books into natural spoken Hindi. Reply with only '
-    'the Hindi translation of the paragraph to translate. Use each speaker’s '
-    'gender for Hindi verb forms. Write every word, including names, in '
-    'Devanagari, and use correct Hindi grammar.';
-
-/// How much of the preceding text is sent along, in characters.
-const _contextLimit = 1500;
-
-/// The request for one paragraph, with the text before it for context.
-String gemmaPrompt(String english, List<String> earlier) {
-  var context = earlier.join('\n');
-  if (context.length > _contextLimit) {
-    context = context.substring(context.length - _contextLimit);
-  }
-  return [
-    if (context.isNotEmpty) 'Earlier text (do not translate):\n$context\n',
-    'Paragraph to translate:\n$english',
-  ].join('\n');
-}
+import 'translation_prompt.dart';
 
 /// Gemma 4 E2B on the phone. It reads the text before a paragraph, so it can
 /// tell who is speaking.
@@ -60,6 +40,10 @@ class GemmaTranslation implements TranslationEngine {
 
   @override
   String get setupNote => 'Gemma translation model, about 2.6 GB. Use Wi-Fi.';
+
+  @override
+  String get description =>
+      'Experimental. Follows who is speaking. Slower, 2.6 GB download.';
 
   @override
   bool get usesContext => true;
@@ -123,13 +107,13 @@ class GemmaTranslation implements TranslationEngine {
     final model = await _load();
     // A chat per paragraph, so one translation never colours the next.
     final chat = await model.openChat(
-      systemInstruction: _system,
+      systemInstruction: translationSystem,
       temperature: 0.1,
       topK: 1,
     );
     try {
       await chat.addQueryChunk(
-        Message.text(text: gemmaPrompt(english, earlier), isUser: true),
+        Message.text(text: translationPrompt(english, earlier), isUser: true),
       );
       final reply = await chat.generateChatResponse();
       final hindi = reply is TextResponse ? reply.token.trim() : '';
