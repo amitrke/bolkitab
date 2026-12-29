@@ -1,11 +1,21 @@
 # Play Console answers
 
-Proposed answers for the first production release. Nothing here has been
-entered in Play Console yet. Check the ones marked "judgement".
+Answers for the first production release. Nothing has been sent for review.
+
+Entered and saved in Play Console on 29 December 2026: privacy policy, ads,
+sign in details, target audience (13-15, 16-17, 18+), advertising ID,
+government, financial, health, data safety, app category and contact email.
+The store listing is saved as a draft.
+
+Still open:
+
+- Content rating: completing it accepts IARC's terms of service.
+- Foreground service: needs the video link.
+- Store listing: the AI asset declaration, then Save.
 
 | Item | Answer |
 |---|---|
-| Privacy policy | `https://amitrke.github.io/bolkitab/privacy/` (not live yet) |
+| Privacy policy | `https://amitrke.github.io/bolkitab/privacy/` (live) |
 | App category | Books & Reference |
 | Ads | No |
 | Sign in details | No account. All functionality is available without special access. The NVIDIA translator is optional and uses the user's own key (judgement) |
@@ -33,7 +43,8 @@ Source for ML Kit: <https://developers.google.com/ml-kit/android-data-disclosure
 
 "BolKitab reads a book aloud. Playback, and preparing the next paragraphs, goes
 on with the screen off, with play, pause and skip in the notification." Play
-asks for a link to a short video showing this; none is recorded yet.
+asks for a link to a short video showing this. One has been recorded (without
+sound); it has to be uploaded somewhere Google can open it.
 
 ## Before production
 

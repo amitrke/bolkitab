@@ -3,12 +3,13 @@
     python tool/icon/make_icons.py      (needs Pillow)
 
 The one drawing below produces the Android adaptive icon (vector drawables),
-the PNGs for older Android, the iOS icon set and the 512 px Play Store icon.
+the PNGs for older Android, the iOS icon set, the 512 px Play Store icon and
+the Play feature graphic (which uses the Segoe UI fonts that Windows has).
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 TEAL, PAPER, AMBER = "#0E6B66", "#F7F5EF", "#F2B441"
@@ -67,6 +68,19 @@ def render(size, scale=1.0):
         draw.rounded_rectangle((cx - half, y0 - half, cx + half, y1 + half),
                                radius=half, fill=AMBER)
     return image.resize((size, size), Image.LANCZOS)
+
+
+def feature_graphic():
+    """Play's 1024 x 500 banner: the drawing beside the name."""
+    image = Image.new("RGB", (1024, 500), TEAL)
+    image.paste(render(400, 1.15), (40, 50))
+    draw = ImageDraw.Draw(image)
+    draw.text((470, 150), "BolKitab", fill=PAPER,
+              font=ImageFont.truetype("segoeuib.ttf", 110))
+    tagline = ImageFont.truetype("segoeui.ttf", 40)
+    for y, line in [(300, "Your English books,"), (352, "read aloud in Hindi")]:
+        draw.text((476, y), line, fill=AMBER, font=tagline)
+    return image
 
 
 def vector(page_colour, bar_colour):
@@ -129,6 +143,7 @@ def main():
     store = ROOT / "fastlane/metadata/android/en-US/images"
     store.mkdir(parents=True, exist_ok=True)
     render(512).save(store / "icon.png")
+    feature_graphic().save(store / "featureGraphic.png")
 
 
 if __name__ == "__main__":
