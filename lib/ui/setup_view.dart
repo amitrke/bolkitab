@@ -13,6 +13,9 @@ class SetupView extends StatelessWidget {
   final double? progress;
   final String? error;
   final VoidCallback onDownload;
+
+  /// Leaves this screen for an engine that needs no new download.
+  final VoidCallback? onUseDefault;
   const SetupView({
     super.key,
     required this.missing,
@@ -20,6 +23,7 @@ class SetupView extends StatelessWidget {
     required this.progress,
     required this.error,
     required this.onDownload,
+    this.onUseDefault,
   });
 
   @override
@@ -99,6 +103,11 @@ class SetupView extends StatelessWidget {
                     onPressed: onDownload,
                     child: Text(error == null ? 'Download' : 'Try again'),
                   ),
+                  if (onUseDefault != null)
+                    TextButton(
+                      onPressed: onUseDefault,
+                      child: const Text('Use Google ML Kit instead'),
+                    ),
                 ],
               ],
             ),

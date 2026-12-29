@@ -15,6 +15,7 @@ import 'player_bar.dart';
 import 'setup_view.dart';
 
 const _positionKey = 'position';
+const _translatorKey = 'translator';
 
 Future<EpubBook> _parseInBackground(Uint8List bytes) =>
     Isolate.run(() => parseEpub(bytes));
@@ -26,6 +27,10 @@ class HomePage extends StatefulWidget {
   final List<Engine> engines;
   final File bookFile;
   final SharedPreferences preferences;
+
+  /// The translators this phone can run, the default first. With fewer than
+  /// two there is nothing to choose.
+  final List<TranslationEngine> translators;
   const HomePage({
     super.key,
     required this.controller,
@@ -33,6 +38,7 @@ class HomePage extends StatefulWidget {
     required this.engines,
     required this.bookFile,
     required this.preferences,
+    this.translators = const [],
   });
 
   @override
@@ -52,6 +58,12 @@ class _HomePageState extends State<HomePage> {
 
   ReadingController get _controller => widget.controller;
 
+  /// [HomePage.engines] with the chosen translator in its place.
+  List<Engine> get _engines => [
+    for (final engine in widget.engines)
+      engine is TranslationEngine ? _controller.preparer.translator : engine,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -66,6 +78,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _load() async {
+    final saved = widget.preferences.getString(_translatorKey);
+    for (final translator in widget.translators) {
+      if (translator.id == saved) _controller.preparer.translator = translator;
+    }
     // Apart, so a broken engine never hides the saved book.
     try {
       await _checkEngines();
@@ -90,7 +106,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _checkEngines() async {
     final missing = [
-      for (final engine in widget.engines)
+      for (final engine in _engines)
         if (!await engine.isReady()) engine,
     ];
     if (mounted) setState(() => _missing = missing);
@@ -191,6 +207,68 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _use(TranslationEngine translator) async {
+    final previous = _controller.preparer.translator;
+    if (translator == previous) return;
+    setState(() => _busy = true);
+    try {
+      await _controller.stop();
+      // The paragraph in hand still needs the old model.
+      await _controller.preparer.idle;
+      await previous.dispose();
+      _controller.preparer.translator = translator;
+      _setupError = null;
+      await widget.preferences.setString(_translatorKey, translator.id);
+      await _checkEngines();
+    } catch (e) {
+      debugPrint('Switching translator failed: $e');
+      _say('Couldn’t switch the translator.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickTranslator() async {
+    final current = _controller.preparer.translator;
+    final took = _controller.preparer.lastTranslationTime;
+    final picked = await showModalBottomSheet<TranslationEngine>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final translator in widget.translators)
+              ListTile(
+                selected: translator == current,
+                title: Text(translator.label),
+                subtitle: Text(
+                  translator.usesContext
+                      ? 'Experimental. Follows who is speaking. Slower, '
+                            '2.6 GB download.'
+                      : 'Fast and small. Translates each paragraph alone.',
+                ),
+                trailing: translator == current
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(context, translator),
+              ),
+            if (took != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Last paragraph took '
+                  '${(took.inMilliseconds / 1000).toStringAsFixed(1)} s '
+                  'to translate.',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) await _use(picked);
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -270,6 +348,11 @@ class _HomePageState extends State<HomePage> {
           progress: _setupProgress,
           error: _setupError,
           onDownload: _setUp,
+          onUseDefault:
+              widget.translators.isNotEmpty &&
+                  _controller.preparer.translator != widget.translators.first
+              ? () => _use(widget.translators.first)
+              : null,
         ),
       );
     }
@@ -281,6 +364,12 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: _title(book),
         actions: [
+          if (widget.translators.length > 1)
+            IconButton(
+              tooltip: 'Choose translator',
+              icon: const Icon(Icons.translate),
+              onPressed: _pickTranslator,
+            ),
           IconButton(
             tooltip: 'Open another book',
             icon: const Icon(Icons.folder_open_outlined),

@@ -13,6 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'epub_test.dart' show epub;
 import 'fakes.dart';
 
+class OtherTranslator extends FakeTranslator {
+  @override
+  String get id => 'other';
+  @override
+  String get label => 'Other translator';
+}
+
 void main() {
   late Directory folder;
   setUp(() {
@@ -34,9 +41,17 @@ void main() {
     }
   }
 
-  Future<void> start(WidgetTester tester, List<Engine> engines) async {
+  Future<void> start(
+    WidgetTester tester,
+    List<Engine> engines, {
+    List<TranslationEngine> translators = const [],
+  }) async {
     final controller = ReadingController(
-      ParagraphPreparer(FakeTranslator(), FakeVoice(), folder),
+      ParagraphPreparer(
+        engines.whereType<TranslationEngine>().first,
+        FakeVoice(),
+        folder,
+      ),
       FakeOutput(),
     );
     final preferences = await SharedPreferences.getInstance();
@@ -46,6 +61,7 @@ void main() {
           controller: controller,
           handler: ReadingAudioHandler(controller),
           engines: engines,
+          translators: translators,
           bookFile: File('${folder.path}/book.epub'),
           preferences: preferences,
         ),
@@ -66,6 +82,23 @@ void main() {
     await settle(tester);
     expect(find.text('Download'), findsNothing);
     expect(find.text('Open an EPUB'), findsOneWidget);
+  });
+
+  testWidgets('switches to another translator and back', (tester) async {
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    final other = OtherTranslator()..ready = false;
+    final first = FakeTranslator();
+    await start(tester, [first, FakeVoice()], translators: [first, other]);
+
+    await tester.tap(find.byTooltip('Choose translator'));
+    await settle(tester);
+    await tester.tap(find.text('Other translator'));
+    await settle(tester);
+    expect(find.text('Download'), findsOneWidget);
+
+    await tester.tap(find.text('Use Google ML Kit instead'));
+    await settle(tester);
+    expect(find.text('First paragraph.'), findsOneWidget);
   });
 
   testWidgets('shows the saved book and switches chapter from its title', (

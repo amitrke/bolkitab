@@ -17,6 +17,9 @@ class MlKitTranslation implements TranslationEngine {
   String get setupNote => 'English to Hindi translation model, about 30 MB';
 
   @override
+  bool get usesContext => false;
+
+  @override
   Future<bool> isReady() =>
       _models.isModelDownloaded(TranslateLanguage.hindi.bcpCode);
 
@@ -32,7 +35,7 @@ class MlKitTranslation implements TranslationEngine {
   }
 
   @override
-  Future<String> translate(String english) {
+  Future<String> translate(String english, {List<String> earlier = const []}) {
     final translator = _translator ??= OnDeviceTranslator(
       sourceLanguage: TranslateLanguage.english,
       targetLanguage: TranslateLanguage.hindi,

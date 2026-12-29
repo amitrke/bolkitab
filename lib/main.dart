@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'engines/engine.dart';
+import 'engines/gemma_translation.dart';
 import 'engines/mlkit_translation.dart';
 import 'engines/piper_voice.dart';
 import 'playback/audio_handler.dart';
@@ -18,6 +20,10 @@ Future<void> main() async {
   final support = await getApplicationSupportDirectory();
   final translator = MlKitTranslation();
   final voice = PiperVoice();
+  final translators = <TranslationEngine>[
+    translator,
+    if (await GemmaTranslation.isSupported()) GemmaTranslation(),
+  ];
   final controller = ReadingController(
     ParagraphPreparer(
       translator,
@@ -33,6 +39,7 @@ Future<void> main() async {
         controller: controller,
         handler: handler,
         engines: [translator, voice],
+        translators: translators,
         bookFile: File(p.join(support.path, 'book.epub')),
         preferences: await SharedPreferences.getInstance(),
       ),

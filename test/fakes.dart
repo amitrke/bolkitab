@@ -8,6 +8,7 @@ class FakeTranslator implements TranslationEngine {
   final translated = <String>[];
   String? failOn;
   bool ready = true;
+  final contexts = <List<String>>[];
 
   @override
   String get id => 'fake-translator';
@@ -16,11 +17,17 @@ class FakeTranslator implements TranslationEngine {
   @override
   String get setupNote => 'Fake translation model';
   @override
+  bool get usesContext => false;
+  @override
   Future<bool> isReady() async => ready;
   @override
   Future<void> prepare({SetupStatus? onStatus}) async => ready = true;
   @override
-  Future<String> translate(String english) async {
+  Future<String> translate(
+    String english, {
+    List<String> earlier = const [],
+  }) async {
+    contexts.add(earlier);
     if (english == failOn) throw Exception('cannot translate');
     translated.add(english);
     return 'hi:$english';

@@ -21,8 +21,12 @@ abstract interface class Engine {
 }
 
 abstract interface class TranslationEngine implements Engine {
-  /// English to Hindi.
-  Future<String> translate(String english);
+  /// Whether [translate] reads `earlier`, so the same paragraph can come out
+  /// differently in another place.
+  bool get usesContext;
+
+  /// English to Hindi. [earlier] is the book's text just before [english].
+  Future<String> translate(String english, {List<String> earlier});
 }
 
 abstract interface class VoiceEngine implements Engine {

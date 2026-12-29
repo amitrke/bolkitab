@@ -18,7 +18,8 @@ class Superseded implements Exception {}
 /// Turns paragraphs into Hindi text and audio, one at a time, and keeps both on
 /// disk so replaying costs nothing.
 class ParagraphPreparer {
-  final TranslationEngine translator;
+  /// Change only while nothing is being prepared; see [idle].
+  TranslationEngine translator;
   final VoiceEngine voice;
   final Directory cache;
   ParagraphPreparer(this.translator, this.voice, this.cache);
@@ -27,16 +28,25 @@ class ParagraphPreparer {
   final _pending = <String, Future<PreparedParagraph>>{};
   final _wanted = <String>{};
 
+  /// How long the last new translation took.
+  Duration? lastTranslationTime;
+
+  /// Completes when the queued work is done or dropped.
+  Future<void> get idle => _tail;
+
   /// Queued work for any text not in [texts] is dropped before it starts.
   void keepOnly(Iterable<String> texts) => _wanted
     ..clear()
     ..addAll(texts);
 
-  Future<PreparedParagraph> prepare(String english) {
+  Future<PreparedParagraph> prepare(
+    String english, {
+    List<String> earlier = const [],
+  }) {
     _wanted.add(english);
     final existing = _pending[english];
     if (existing != null) return existing;
-    final job = _tail.then((_) => _make(english));
+    final job = _tail.then((_) => _make(english, earlier));
     _pending[english] = job;
     _tail = job.then<void>((_) {}, onError: (_) {}).whenComplete(() {
       _pending.remove(english);
@@ -46,17 +56,21 @@ class ParagraphPreparer {
 
   String _key(String s) => sha256.convert(utf8.encode(s)).toString();
 
-  Future<PreparedParagraph> _make(String english) async {
+  Future<PreparedParagraph> _make(String english, List<String> earlier) async {
     if (!_wanted.contains(english)) throw Superseded();
     await cache.create(recursive: true);
-    final textFile = File(
-      p.join(cache.path, '${_key('${translator.id}\n$english')}.txt'),
-    );
+    final engine = translator;
+    final source = engine.usesContext
+        ? [engine.id, ...earlier, english].join('\n')
+        : '${engine.id}\n$english';
+    final textFile = File(p.join(cache.path, '${_key(source)}.txt'));
     final String hindi;
     if (await textFile.exists()) {
       hindi = await textFile.readAsString();
     } else {
-      hindi = await translator.translate(english);
+      final clock = Stopwatch()..start();
+      hindi = await engine.translate(english, earlier: earlier);
+      lastTranslationTime = clock.elapsed;
       await _atomically(textFile.path, (part) async {
         await File(part).writeAsString(hindi);
       });

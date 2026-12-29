@@ -47,6 +47,16 @@ void main() {
     expect(translator.translated.last, 'p5');
   });
 
+  test('each paragraph is sent with the three before it', () async {
+    await controller.playFrom(4);
+    await until(() => voice.spoken.length == 3);
+    expect(translator.contexts, [
+      ['p1', 'p2', 'p3'],
+      ['p2', 'p3', 'p4'],
+      ['p3', 'p4', 'p5'],
+    ]);
+  });
+
   test('replaying uses the saved translation and audio', () async {
     await controller.playFrom(0);
     await until(() => voice.spoken.length == 3);

@@ -33,6 +33,16 @@ chapter sheet and notification were checked on the emulator, and the reader in
 dark mode. A new book opens at its own start-of-text mark, or else at a heading
 such as Prologue or Chapter.
 
+## Gemma translator (experimental)
+
+Android only, on 64-bit ARM with Android 11 or later: Gemma 4 E2B through
+`flutter_edge_ai`, chosen with the translate button, about 2.6 GB to download.
+Each paragraph is sent with the three before it, so it can tell who is speaking.
+On a PC, with context, it got the speaker's gender right in 38 of 40 runs; it
+also misspelt names and made grammar mistakes. **Not yet run on a phone**: the
+emulator is x86_64, which the runtime does not ship for, so download, loading,
+speed, memory and playback with the screen off are all unverified.
+
 ## Known gaps
 
 - Reopening the app restores the place but shows the top of the chapter until

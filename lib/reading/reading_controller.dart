@@ -48,6 +48,10 @@ class ReadingController extends ChangeNotifier {
     _paragraphs = value;
   }
 
+  /// The paragraphs before [index], for translators that use context.
+  List<String> _earlier(int index) =>
+      _paragraphs.sublist(index < 3 ? 0 : index - 3, index);
+
   Future<void> playFrom(int index) async {
     if (index < 0 || index >= _paragraphs.length) return;
     final run = ++_run;
@@ -94,10 +98,13 @@ class ReadingController extends ChangeNotifier {
       while (run == _run) {
         final window = _paragraphs.skip(_index).take(ahead + 1).toList();
         preparer.keepOnly(window);
-        final current = preparer.prepare(window.first);
-        for (final text in window.skip(1)) {
+        final current = preparer.prepare(
+          window.first,
+          earlier: _earlier(_index),
+        );
+        for (var i = 1; i < window.length; i++) {
           // Errors here surface when the paragraph becomes the current one.
-          preparer.prepare(text).ignore();
+          preparer.prepare(window[i], earlier: _earlier(_index + i)).ignore();
         }
         final item = await current;
         if (run != _run) return;
