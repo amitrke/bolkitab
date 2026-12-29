@@ -43,18 +43,18 @@ on with the screen off, with play, pause and skip in the notification." Play
 asks for a link to a short video showing this. The video (no sound) is on
 YouTube as unlisted; the link is entered in Play Console and left out here.
 
-## Before production
+## Production
 
-- The store description in the repository now covers languages, PDF and reading
-  without a voice. Play Console still has the one for build 115; update it only
-  if a later build is the one released.
+Build 115 (1.0.0) was submitted on 28 December 2026: all countries, full
+rollout, managed publishing off, so it goes live by itself once approved. It was
+not confirmed on a phone with the screen locked. Gemma has not been confirmed on
+a phone.
 
-- Test the build without the downloadable voices on a real phone, including
-  background playback with the screen locked. The build before it (`b46935b`)
-  read aloud properly, as reported on 29 December 2026. Gemma has not been
-  confirmed on a phone.
-- A phone with no Hindi voice stops at the setup screen until one is added in
-  the phone's settings.
+For the next version:
+
+- Play Console has the store description for build 115. The one in the
+  repository also covers languages, PDF and reading without a voice; enter it,
+  and redo the screenshots, when releasing a build that has them.
 - Licences: see [PROTOTYPE.md](PROTOTYPE.md#licences).
 - The first release is made by hand in Play Console: internal testing, then
   "Promote release" to Production.
