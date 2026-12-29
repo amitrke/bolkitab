@@ -4,12 +4,12 @@ Answers for the first production release. Nothing has been sent for review.
 
 Entered and saved in Play Console on 29 December 2026: privacy policy, ads,
 sign in details, target audience (13-15, 16-17, 18+), advertising ID,
-government, financial, health, data safety, app category and contact email.
+government, financial, health, data safety, content rating, app category and
+contact email.
 The store listing is saved as a draft.
 
 Still open:
 
-- Content rating: completing it accepts IARC's terms of service.
 - Foreground service: needs the video link.
 - Store listing: the AI asset declaration, then Save.
 
@@ -19,7 +19,7 @@ Still open:
 | App category | Books & Reference |
 | Ads | No |
 | Sign in details | No account. All functionality is available without special access. The NVIDIA translator is optional and uses the user's own key (judgement) |
-| Content rating | Reference or utility app; no violence, sex, drugs, gambling, user interaction or sharing. Users open their own books |
+| Content rating | "All other app types". Online content: yes (machine-translated text). Every content and feature question: no. Rated 3+ on Google Play and IARC generic |
 | Target audience | 13 and over (judgement) |
 | Advertising ID | No. The release manifest has no `AD_ID` permission |
 | Government app | No |
