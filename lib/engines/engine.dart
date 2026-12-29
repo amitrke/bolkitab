@@ -29,11 +29,21 @@ abstract interface class TranslationEngine implements Engine {
   bool get usesContext;
 
   /// English to Hindi. [earlier] is the book's text just before [english].
-  Future<String> translate(String english, {List<String> earlier});
+  Future<String> translate(
+    String english, {
+    List<String> earlier,
+    List<String> characters,
+  });
+}
+
+/// A translator that follows instructions, so it can also be asked who is in a
+/// passage.
+abstract interface class ContextualTranslator implements TranslationEngine {
+  Future<String> complete(String system, String prompt);
 }
 
 /// An online translator that works with the user's own API key.
-abstract interface class KeyedTranslator implements TranslationEngine {
+abstract interface class KeyedTranslator implements ContextualTranslator {
   String get apiKey;
   String get model;
 

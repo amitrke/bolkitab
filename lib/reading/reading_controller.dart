@@ -56,6 +56,22 @@ class ReadingController extends ChangeNotifier {
   List<String> _earlier(int index) =>
       _paragraphs.sublist(index < 3 ? 0 : index - 3, index);
 
+  static const _blockSize = 10;
+  static const _passageLimit = 6000;
+
+  /// The block of paragraphs around [index].
+  Passage _passage(int index) {
+    final block = index ~/ _blockSize;
+    final text = _paragraphs
+        .skip(block * _blockSize)
+        .take(_blockSize)
+        .join('\n');
+    return Passage(
+      block,
+      text.length > _passageLimit ? text.substring(0, _passageLimit) : text,
+    );
+  }
+
   Future<void> playFrom(int index) async {
     if (index < 0 || index >= _paragraphs.length) return;
     final run = ++_run;
@@ -105,10 +121,17 @@ class ReadingController extends ChangeNotifier {
         final current = preparer.prepare(
           window.first,
           earlier: _earlier(_index),
+          passage: _passage(_index),
         );
         for (var i = 1; i < window.length; i++) {
           // Errors here surface when the paragraph becomes the current one.
-          preparer.prepare(window[i], earlier: _earlier(_index + i)).ignore();
+          preparer
+              .prepare(
+                window[i],
+                earlier: _earlier(_index + i),
+                passage: _passage(_index + i),
+              )
+              .ignore();
         }
         final item = await current;
         if (run != _run) return;

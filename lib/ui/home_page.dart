@@ -4,13 +4,16 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engines/engine.dart';
 import '../epub/epub_book.dart';
 import '../playback/audio_handler.dart';
+import '../reading/book_context.dart';
 import '../reading/reading_controller.dart';
 import 'paragraph_tile.dart';
+import 'people_page.dart';
 import 'key_dialog.dart';
 import 'player_bar.dart';
 import 'setup_view.dart';
@@ -99,6 +102,7 @@ class _HomePageState extends State<HomePage> {
         final book = await _parseInBackground(
           await widget.bookFile.readAsBytes(),
         );
+        await _openPeople(book);
         _show(book, widget.preferences.getInt(_positionKey) ?? book.start);
       }
     } catch (e) {
@@ -115,6 +119,24 @@ class _HomePageState extends State<HomePage> {
         if (!await engine.isReady()) engine,
     ];
     if (mounted) setState(() => _missing = missing);
+  }
+
+  Future<void> _openPeople(EpubBook book) async {
+    _controller.preparer.book = await BookContext.open(
+      Directory(p.join(widget.bookFile.parent.path, 'people')),
+      book.paragraphs,
+    );
+  }
+
+  Future<void> _showPeople() async {
+    final people = _controller.preparer.book;
+    if (people == null) return;
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => PeoplePage(book: people)),
+    );
+    // What was already prepared used the old details.
+    if (changed == true && mounted) await _controller.stop();
   }
 
   void _show(EpubBook book, int position) {
@@ -170,6 +192,7 @@ class _HomePageState extends State<HomePage> {
       await _controller.stop();
       await widget.bookFile.writeAsBytes(bytes);
       await widget.preferences.setInt(_positionKey, book.start);
+      await _openPeople(book);
       _show(book, book.start);
     } on EpubException catch (e) {
       debugPrint('$e');
@@ -401,6 +424,12 @@ class _HomePageState extends State<HomePage> {
               tooltip: 'Choose translator',
               icon: const Icon(Icons.translate),
               onPressed: _pickTranslator,
+            ),
+          if (_controller.preparer.translator is ContextualTranslator)
+            IconButton(
+              tooltip: 'People in this book',
+              icon: const Icon(Icons.people_outline),
+              onPressed: _showPeople,
             ),
           IconButton(
             tooltip: 'Open another book',

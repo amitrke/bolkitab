@@ -2,9 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../engines/engine.dart';
+import 'book_context.dart';
+
+/// A stretch of the book that is read once for its people, ahead of
+/// translating it.
+class Passage {
+  final int block;
+  final String text;
+  const Passage(this.block, this.text);
+}
 
 class PreparedParagraph {
   final String hindi;
@@ -24,6 +34,12 @@ class ParagraphPreparer {
   final Directory cache;
   ParagraphPreparer(this.translator, this.voice, this.cache);
 
+  /// The open book's people, for translators that use context.
+  BookContext? book;
+
+  /// Scans that failed, not to be retried with every paragraph.
+  final _failedScans = <(BookContext, int)>{};
+
   Future<void> _tail = Future.value();
   final _pending = <String, Future<PreparedParagraph>>{};
   final _wanted = <String>{};
@@ -42,11 +58,12 @@ class ParagraphPreparer {
   Future<PreparedParagraph> prepare(
     String english, {
     List<String> earlier = const [],
+    Passage? passage,
   }) {
     _wanted.add(english);
     final existing = _pending[english];
     if (existing != null) return existing;
-    final job = _tail.then((_) => _make(english, earlier));
+    final job = _tail.then((_) => _make(english, earlier, passage));
     _pending[english] = job;
     _tail = job.then<void>((_) {}, onError: (_) {}).whenComplete(() {
       _pending.remove(english);
@@ -56,12 +73,41 @@ class ParagraphPreparer {
 
   String _key(String s) => sha256.convert(utf8.encode(s)).toString();
 
-  Future<PreparedParagraph> _make(String english, List<String> earlier) async {
+  Future<List<String>> _people(
+    TranslationEngine engine,
+    String english,
+    List<String> earlier,
+    Passage? passage,
+  ) async {
+    final context = book;
+    if (engine is! ContextualTranslator || context == null) return const [];
+    if (passage != null &&
+        !context.isScanned(passage.block) &&
+        !_failedScans.contains((context, passage.block))) {
+      try {
+        final reply = await engine.complete(characterSystem, passage.text);
+        await context.learn(passage.block, parseCharacters(reply));
+      } catch (e) {
+        // The paragraph can still be translated without the list.
+        debugPrint('Reading the people in the passage failed: $e');
+        _failedScans.add((context, passage.block));
+      }
+    }
+    final near = [...earlier, english].join(' ');
+    return [for (final c in context.mentionedIn(near)) c.line];
+  }
+
+  Future<PreparedParagraph> _make(
+    String english,
+    List<String> earlier,
+    Passage? passage,
+  ) async {
     if (!_wanted.contains(english)) throw Superseded();
     await cache.create(recursive: true);
     final engine = translator;
+    final people = await _people(engine, english, earlier, passage);
     final source = engine.usesContext
-        ? [engine.id, ...earlier, english].join('\n')
+        ? [engine.id, ...people, ...earlier, english].join('\n')
         : '${engine.id}\n$english';
     final textFile = File(p.join(cache.path, '${_key(source)}.txt'));
     final String hindi;
@@ -69,7 +115,11 @@ class ParagraphPreparer {
       hindi = await textFile.readAsString();
     } else {
       final clock = Stopwatch()..start();
-      hindi = await engine.translate(english, earlier: earlier);
+      hindi = await engine.translate(
+        english,
+        earlier: earlier,
+        characters: people,
+      );
       lastTranslationTime = clock.elapsed;
       await _atomically(textFile.path, (part) async {
         await File(part).writeAsString(hindi);

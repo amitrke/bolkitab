@@ -53,6 +53,18 @@ use. A test with a real key on a PC: about 6 s for ten short paragraphs, good
 grammar, and wrong gender when it is only revealed in later text. Not tried in
 the app.
 
+## People in the book
+
+With a translator that takes instructions (Gemma, NVIDIA), each block of ten
+paragraphs is first read for its people: name, Hindi spelling and gender. The
+list is kept per book in the app's files, grows as you listen, and only the
+people named near a paragraph are sent with it. The first spelling stays. The
+people button corrects or removes an entry, which later scans do not undo.
+
+Tried with NVIDIA on 20 short paragraphs: names and genders were picked up.
+Titles such as "the doctor" become separate entries from "Dr. Sharma". Not
+tried with Gemma, on a real book, or on a phone.
+
 ## Known gaps
 
 - Reopening the app restores the place but shows the top of the chapter until

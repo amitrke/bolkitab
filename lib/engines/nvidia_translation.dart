@@ -71,7 +71,14 @@ class NvidiaTranslation implements KeyedTranslator {
   Future<String> translate(
     String english, {
     List<String> earlier = const [],
-  }) async {
+    List<String> characters = const [],
+  }) => complete(
+    translationSystem,
+    translationPrompt(english, earlier, characters),
+  );
+
+  @override
+  Future<String> complete(String system, String prompt) async {
     final http.Response response;
     try {
       response = await _client
@@ -85,11 +92,8 @@ class NvidiaTranslation implements KeyedTranslator {
             body: jsonEncode({
               'model': _model,
               'messages': [
-                {'role': 'system', 'content': translationSystem},
-                {
-                  'role': 'user',
-                  'content': translationPrompt(english, earlier),
-                },
+                {'role': 'system', 'content': system},
+                {'role': 'user', 'content': prompt},
               ],
               'temperature': 0.1,
               'max_tokens': 4096,
@@ -119,13 +123,13 @@ class NvidiaTranslation implements KeyedTranslator {
     }
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     final content = body['choices']?[0]?['message']?['content'];
-    final hindi = content is String
+    final reply = content is String
         ? content.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '')
         : '';
-    if (hindi.trim().isEmpty) {
-      throw const EngineException('NVIDIA returned no translation.');
+    if (reply.trim().isEmpty) {
+      throw const EngineException('NVIDIA returned an empty reply.');
     }
-    return hindi.trim();
+    return reply.trim();
   }
 
   @override

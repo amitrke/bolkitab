@@ -9,6 +9,7 @@ class FakeTranslator implements TranslationEngine {
   String? failOn;
   bool ready = true;
   final contexts = <List<String>>[];
+  final people = <List<String>>[];
 
   @override
   String get id => 'fake-translator';
@@ -28,8 +29,10 @@ class FakeTranslator implements TranslationEngine {
   Future<String> translate(
     String english, {
     List<String> earlier = const [],
+    List<String> characters = const [],
   }) async {
     contexts.add(earlier);
+    people.add(characters);
     if (english == failOn) throw Exception('cannot translate');
     translated.add(english);
     return 'hi:$english';
@@ -105,4 +108,19 @@ Future<void> until(bool Function() ready) async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   if (!ready()) throw StateError('timed out');
+}
+
+class FakeContextualTranslator extends FakeTranslator
+    implements ContextualTranslator {
+  final scanned = <String>[];
+  String reply = '[]';
+
+  @override
+  bool get usesContext => true;
+
+  @override
+  Future<String> complete(String system, String prompt) async {
+    scanned.add(prompt);
+    return reply;
+  }
 }

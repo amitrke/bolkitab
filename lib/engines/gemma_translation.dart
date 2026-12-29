@@ -11,7 +11,7 @@ import 'translation_prompt.dart';
 
 /// Gemma 4 E2B on the phone. It reads the text before a paragraph, so it can
 /// tell who is speaking.
-class GemmaTranslation implements TranslationEngine {
+class GemmaTranslation implements ContextualTranslator {
   static const _variant = LiteRtLmModels.gemma4E2bIt;
 
   InferenceModel? _model;
@@ -103,22 +103,27 @@ class GemmaTranslation implements TranslationEngine {
   Future<String> translate(
     String english, {
     List<String> earlier = const [],
-  }) async {
+    List<String> characters = const [],
+  }) => complete(
+    translationSystem,
+    translationPrompt(english, earlier, characters),
+  );
+
+  @override
+  Future<String> complete(String system, String prompt) async {
     final model = await _load();
-    // A chat per paragraph, so one translation never colours the next.
+    // A chat per request, so one never colours the next.
     final chat = await model.openChat(
-      systemInstruction: translationSystem,
+      systemInstruction: system,
       temperature: 0.1,
       topK: 1,
     );
     try {
-      await chat.addQueryChunk(
-        Message.text(text: translationPrompt(english, earlier), isUser: true),
-      );
+      await chat.addQueryChunk(Message.text(text: prompt, isUser: true));
       final reply = await chat.generateChatResponse();
-      final hindi = reply is TextResponse ? reply.token.trim() : '';
-      if (hindi.isEmpty) throw Exception('Gemma returned no translation.');
-      return hindi;
+      final text = reply is TextResponse ? reply.token.trim() : '';
+      if (text.isEmpty) throw Exception('Gemma returned an empty reply.');
+      return text;
     } finally {
       await chat.close();
     }

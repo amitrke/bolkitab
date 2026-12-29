@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bolkitab/engines/engine.dart';
 import 'package:bolkitab/main.dart';
 import 'package:bolkitab/playback/audio_handler.dart';
+import 'package:bolkitab/reading/book_context.dart';
 import 'package:bolkitab/reading/paragraph_preparer.dart';
 import 'package:bolkitab/reading/reading_controller.dart';
 import 'package:bolkitab/ui/home_page.dart';
@@ -99,6 +100,25 @@ void main() {
     await tester.tap(find.text('Use Google ML Kit instead'));
     await settle(tester);
     expect(find.text('First paragraph.'), findsOneWidget);
+  });
+
+  testWidgets('corrects a person in the book', (tester) async {
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    await start(tester, [FakeContextualTranslator(), FakeVoice()]);
+    final people = tester.state(find.byType(HomePage)).widget as HomePage;
+    await tester.runAsync(
+      () => people.controller.preparer.book!.learn(0, [Character('Lisa')]),
+    );
+
+    await tester.tap(find.byTooltip('People in this book'));
+    await settle(tester);
+    await tester.tap(find.text('Lisa'));
+    await settle(tester);
+    await tester.tap(find.text('Woman'));
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('Woman'), findsOneWidget);
+    expect(people.controller.preparer.book!.characters.single.edited, isTrue);
   });
 
   testWidgets('shows the saved book and switches chapter from its title', (

@@ -38,7 +38,11 @@ class MlKitTranslation implements TranslationEngine {
   }
 
   @override
-  Future<String> translate(String english, {List<String> earlier = const []}) {
+  Future<String> translate(
+    String english, {
+    List<String> earlier = const [],
+    List<String> characters = const [],
+  }) {
     final translator = _translator ??= OnDeviceTranslator(
       sourceLanguage: TranslateLanguage.english,
       targetLanguage: TranslateLanguage.hindi,
