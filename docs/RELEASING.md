@@ -26,6 +26,11 @@ push trigger before the app is published. The screenshots show the story that
 `tool/screenshots/sample_book.py` writes, never a real book.
 `tool/icon/make_icons.py` redraws the icon.
 
+While the app is a draft in Play, the service account also needs **Edit and
+delete draft apps** on it (Users and permissions, App permissions). Without it
+the images upload, then the commit fails with "The caller does not have
+permission".
+
 ## One-time setup
 
 1. Set the secrets. The script creates the Android upload key, asks for its
