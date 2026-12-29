@@ -279,6 +279,30 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' \
             "$RUNNER_TEMP/Runner.xcarchive/Info.plist"
 
+      # ML Kit's frameworks are static libraries in framework folders. Their code
+      # is already linked into Runner, and the copies left in Frameworks cannot
+      # be signed, so App Store Connect rejects the upload as "Invalid
+      # Signature". Resource bundles inside them move to the app's root.
+      - name: Remove embedded static frameworks
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          app="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          for fw in "$app"/Frameworks/*.framework; do
+            name="$(basename "$fw" .framework)"
+            kind="$(file -b "$fw/$name")"
+            echo "$name: $kind"
+            case "$kind" in
+              *"ar archive"*)
+                find "$fw" -type f | sed "s|$fw/|    |"
+                for bundle in "$fw"/*.bundle; do
+                  [ -e "$bundle" ] && cp -R "$bundle" "$app/"
+                done
+                rm -rf "$fw"
+                echo "  removed $name.framework"
+                ;;
+            esac
+          done
+
       # ios/ExportOptions.plist sets destination=upload, so this step both signs
       # for distribution and sends the build. Its exit status is the result.
       - name: Export and upload to TestFlight
