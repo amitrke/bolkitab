@@ -56,14 +56,14 @@ class ReadingController extends ChangeNotifier {
   }
 
   /// The paragraphs before [index], for translators that use context.
-  List<String> _earlier(int index) =>
+  List<String> earlierThan(int index) =>
       _paragraphs.sublist(index < 3 ? 0 : index - 3, index);
 
   static const _blockSize = 10;
   static const _passageLimit = 6000;
 
   /// The block of paragraphs around [index].
-  Passage _passage(int index) {
+  Passage passageAt(int index) {
     final block = index ~/ _blockSize;
     final text = _paragraphs
         .skip(block * _blockSize)
@@ -123,16 +123,16 @@ class ReadingController extends ChangeNotifier {
         preparer.keepOnly(window);
         final current = preparer.prepare(
           window.first,
-          earlier: _earlier(_index),
-          passage: _passage(_index),
+          earlier: earlierThan(_index),
+          passage: passageAt(_index),
         );
         for (var i = 1; i < window.length; i++) {
           // Errors here surface when the paragraph becomes the current one.
           preparer
               .prepare(
                 window[i],
-                earlier: _earlier(_index + i),
-                passage: _passage(_index + i),
+                earlier: earlierThan(_index + i),
+                passage: passageAt(_index + i),
               )
               .ignore();
         }

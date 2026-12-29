@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../engines/engine.dart';
+import '../language.dart';
+import 'language_picker.dart';
 
 final speeds = {
   0.75: '0.75×',
@@ -12,8 +14,16 @@ final speeds = {
 
 final textSizes = {0.9: 'Small', 1.0: 'Normal', 1.25: 'Large', 1.5: 'Larger'};
 
-/// How the book sounds and looks. Speed and text size apply at once; a voice
-/// or translator chosen here closes the sheet and is returned from it.
+/// A language picked in the sheet: the book's, or the one wanted.
+class LanguageChoice {
+  final Language language;
+  final bool ofBook;
+  const LanguageChoice(this.language, {required this.ofBook});
+}
+
+/// The languages, and how the book sounds and looks. Speed and text size apply
+/// at once; a voice, translator or language chosen here closes the sheet and is
+/// returned from it.
 class SettingsSheet extends StatefulWidget {
   final double speed, textSize;
   final ValueChanged<double> onSpeed, onTextSize;
@@ -22,6 +32,12 @@ class SettingsSheet extends StatefulWidget {
   final VoiceEngine voice;
   final TranslationEngine translator;
   final ValueChanged<KeyedTranslator> onEditKey;
+
+  /// The language the book is in and the one wanted.
+  final Language bookLanguage, language;
+
+  /// Reading without a voice, so there is no voice or speed to choose.
+  final bool readOnly;
 
   /// How long the last translation took, if one was made.
   final Duration? took;
@@ -36,6 +52,9 @@ class SettingsSheet extends StatefulWidget {
     required this.voice,
     required this.translator,
     required this.onEditKey,
+    required this.bookLanguage,
+    required this.language,
+    this.readOnly = false,
     this.took,
   });
 
@@ -102,17 +121,43 @@ class _SettingsSheetState extends State<SettingsSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _heading('Reading speed'),
-            _chips(speeds, _speed, (speed) {
-              setState(() => _speed = speed);
-              widget.onSpeed(speed);
-            }),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Column(
+                children: [
+                  LanguagePicker(
+                    label: widget.readOnly ? 'Read in' : 'Listen in',
+                    value: widget.language,
+                    onChanged: (language) => Navigator.pop(
+                      context,
+                      LanguageChoice(language, ofBook: false),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LanguagePicker(
+                    label: 'This book is in',
+                    value: widget.bookLanguage,
+                    onChanged: (language) => Navigator.pop(
+                      context,
+                      LanguageChoice(language, ofBook: true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!widget.readOnly) ...[
+              _heading('Reading speed'),
+              _chips(speeds, _speed, (speed) {
+                setState(() => _speed = speed);
+                widget.onSpeed(speed);
+              }),
+            ],
             _heading('Text size'),
             _chips(textSizes, _textSize, (size) {
               setState(() => _textSize = size);
               widget.onTextSize(size);
             }),
-            if (widget.voices.length > 1) ...[
+            if (!widget.readOnly && widget.voices.length > 1) ...[
               _heading('Voice'),
               for (final voice in widget.voices)
                 _engine(
@@ -121,7 +166,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   chosen: voice == widget.voice,
                 ),
             ],
-            if (widget.translators.length > 1) ...[
+            if (widget.bookLanguage.code != widget.language.code &&
+                widget.translators.length > 1) ...[
               _heading('Translator'),
               for (final translator in widget.translators)
                 _engine(

@@ -1,3 +1,5 @@
+import '../language.dart';
+
 /// Progress of a setup: what is happening, and how far along from 0 to 1, or
 /// null when that is unknown.
 typedef SetupStatus = void Function(String status, double? progress);
@@ -28,7 +30,12 @@ abstract interface class TranslationEngine implements Engine {
   /// differently in another place.
   bool get usesContext;
 
-  /// English to Hindi. [earlier] is the book's text just before [english].
+  /// Sets what [translate] turns into what. [id], [setupNote] and [isReady]
+  /// follow it.
+  void translateBetween(Language from, Language to);
+
+  /// [earlier] is the book's text just before [english], which despite its
+  /// name is in whatever language the book is.
   Future<String> translate(
     String english, {
     List<String> earlier,

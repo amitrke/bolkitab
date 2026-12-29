@@ -7,7 +7,7 @@ List<String> splitForSpeech(String text, int limit) {
   var rest = text.trim();
   while (rest.length > limit) {
     final head = rest.substring(0, limit);
-    var cut = head.lastIndexOf(RegExp(r'[।.?!]'));
+    var cut = head.lastIndexOf(RegExp(r'[।۔.?!؟]'));
     if (cut < limit ~/ 2) cut = head.lastIndexOf(' ');
     if (cut <= 0) cut = limit - 1;
     pieces.add(rest.substring(0, cut + 1).trim());

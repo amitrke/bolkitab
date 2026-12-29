@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../language.dart';
+import '../language.dart' as lang;
 import 'engine.dart';
 import 'secret_store.dart';
 import 'translation_prompt.dart';
@@ -31,8 +33,16 @@ class NvidiaTranslation implements KeyedTranslator {
     return engine;
   }
 
+  Language _from = lang.english, _to = lang.hindi;
+
   @override
-  String get id => 'nvidia:$_model';
+  void translateBetween(Language from, Language to) {
+    _from = from;
+    _to = to;
+  }
+
+  @override
+  String get id => 'nvidia:$_model:${_from.code}-${_to.code}';
   @override
   String get label => 'NVIDIA Nemotron (your key)';
   @override
@@ -73,7 +83,7 @@ class NvidiaTranslation implements KeyedTranslator {
     List<String> earlier = const [],
     List<String> characters = const [],
   }) => complete(
-    translationSystem,
+    translationSystem(_from, _to),
     translationPrompt(english, earlier, characters),
   );
 

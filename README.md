@@ -1,6 +1,6 @@
 # BolKitab
 
-Listen to your books in your language. BolKitab opens an English EPUB, translates the next few paragraphs into Hindi and reads them aloud.
+Listen to your books in your language. BolKitab opens an EPUB or PDF, translates it into your language if it is in another one, and reads it aloud or shows it for you to read.
 
 **Status:** prototype. See [docs/PROTOTYPE.md](docs/PROTOTYPE.md) for what works and what is untested.
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bolkitab/engines/engine.dart';
+import 'package:bolkitab/language.dart';
 import 'package:bolkitab/reading/reading_controller.dart';
 
 class FakeTranslator implements TranslationEngine {
@@ -10,6 +11,11 @@ class FakeTranslator implements TranslationEngine {
   bool ready = true;
   final contexts = <List<String>>[];
   final people = <List<String>>[];
+
+  final between = <String>[];
+  @override
+  void translateBetween(Language from, Language to) =>
+      between.add('${from.code}-${to.code}');
 
   @override
   String get id => 'fake-translator';

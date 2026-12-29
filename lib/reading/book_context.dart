@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../language.dart';
+
 enum Gender { woman, man, unknown }
 
 /// A person in the book, as the translator should treat them.
@@ -54,7 +56,7 @@ const _titles = {'mr', 'mrs', 'ms', 'miss', 'dr', 'sir', 'lady', 'the', 'old'};
 
 List<String> _words(String name) => name
     .toLowerCase()
-    .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+    .split(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true))
     .where((w) => w.isNotEmpty)
     .toList();
 
@@ -68,10 +70,13 @@ class BookContext {
 
   static Future<BookContext> open(
     Directory folder,
-    List<String> paragraphs,
-  ) async {
+    List<String> paragraphs, {
+    String language = 'hi',
+  }) async {
     final id = sha256.convert(utf8.encode(paragraphs.join('\n')));
-    final context = BookContext(File(p.join(folder.path, '$id.json')));
+    // Names are spelled differently in each language.
+    final name = language == 'hi' ? '$id' : '$id-$language';
+    final context = BookContext(File(p.join(folder.path, '$name.json')));
     try {
       final json = jsonDecode(await context._file!.readAsString());
       context._scanned.addAll((json['scanned'] as List).cast<int>());
@@ -150,12 +155,13 @@ class BookContext {
 }
 
 /// What the model is told when asked who is in a passage.
-const characterSystem =
-    'You list the people in a passage from a book, for a Hindi translator. '
-    'Reply with only a JSON array. Each item is {"name": the name as written '
-    'in English, "hindi": the name in Devanagari, "gender": "woman", "man" or '
-    '"unknown"}. Include only people. Take the gender only from what the '
-    'passage says, such as he or she; otherwise use "unknown".';
+String characterSystem(Language language) =>
+    'You list the people in a passage from a book, for a ${language.name} '
+    'translator. Reply with only a JSON array. Each item is {"name": the name '
+    'as written in the passage, "spelled": the name written in '
+    '${language.name}, "gender": "woman", "man" or "unknown"}. Include only '
+    'people. Take the gender only from what the passage says, such as he or '
+    'she; otherwise use "unknown".';
 
 /// Reads the reply to [characterSystem]; anything unusable is left out.
 List<Character> parseCharacters(String reply) {
@@ -168,7 +174,7 @@ List<Character> parseCharacters(String reply) {
         if (item is Map<String, dynamic> && item['name'] is String)
           Character.fromJson({
             'name': item['name'],
-            'hindi': item['hindi'],
+            'hindi': item['spelled'] ?? item['hindi'],
             'gender': item['gender'],
           }),
     ];

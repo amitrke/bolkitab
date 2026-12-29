@@ -28,6 +28,9 @@ class Chapter {
 class EpubBook {
   final String title;
   final String author;
+
+  /// The language code the file declares, often wrongly; may be empty.
+  final String language;
   final List<Chapter> chapters;
   final List<String> paragraphs;
 
@@ -39,6 +42,7 @@ class EpubBook {
     this.chapters,
     this.paragraphs, {
     this.start = 0,
+    this.language = '',
   });
 
   int chapterOf(int paragraph) {
@@ -192,6 +196,7 @@ EpubBook _parse(Uint8List bytes) {
     chapters,
     paragraphs,
     start: start,
+    language: meta('language'),
   );
 }
 
@@ -256,7 +261,7 @@ List<String> splitLong(String text, {int max = maxParagraphLength}) {
   if (text.length <= max) return [text];
   final out = <String>[];
   var current = '';
-  for (var sentence in text.split(RegExp(r'(?<=[.!?…]["”’)]?)\s+'))) {
+  for (var sentence in text.split(RegExp(r'(?<=[.!?…।۔؟]["”’)]?)\s+'))) {
     // A "sentence" with no end in sight is cut between words.
     while (sentence.length > max) {
       var cut = sentence.lastIndexOf(' ', max);

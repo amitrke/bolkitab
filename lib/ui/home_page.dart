@@ -10,13 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engines/engine.dart';
 import '../epub/epub_book.dart';
+import '../language.dart';
+import '../pdf/pdf_book.dart';
 import '../playback/audio_handler.dart';
 import '../reading/book_context.dart';
+import '../reading/paragraph_preparer.dart';
 import '../reading/reading_controller.dart';
 import 'paragraph_tile.dart';
 import 'people_page.dart';
 import 'key_dialog.dart';
+import 'language_picker.dart';
 import 'player_bar.dart';
+import 'reading_tile.dart';
 import 'settings_sheet.dart';
 import 'setup_view.dart';
 
@@ -25,6 +30,12 @@ const _translatorKey = 'translator';
 const _voiceKey = 'voice';
 const _speedKey = 'speed';
 const _textSizeKey = 'textSize';
+const _languageKey = 'language';
+const _bookLanguageKey = 'bookLanguage';
+const _readOnlyKey = 'readOnly';
+
+/// The file name of a PDF, which stands in for its title.
+const _bookNameKey = 'bookName';
 
 Future<EpubBook> _parseInBackground(Uint8List bytes) =>
     Isolate.run(() => parseEpub(bytes));
@@ -41,8 +52,12 @@ class HomePage extends StatefulWidget {
   /// two there is nothing to choose.
   final List<TranslationEngine> translators;
 
-  /// The voices to choose from, the default first.
+  /// The voices to choose from, the default first, when [voicesFor] is not
+  /// given.
   final List<VoiceEngine> voices;
+
+  /// The voices for a language, the default first.
+  final Future<List<VoiceEngine>> Function(Language)? voicesFor;
   const HomePage({
     super.key,
     required this.controller,
@@ -52,6 +67,7 @@ class HomePage extends StatefulWidget {
     required this.preferences,
     this.translators = const [],
     this.voices = const [],
+    this.voicesFor,
   });
 
   @override
@@ -70,15 +86,40 @@ class _HomePageState extends State<HomePage> {
   final _currentTile = GlobalKey();
 
   ReadingController get _controller => widget.controller;
+  ParagraphPreparer get _preparer => _controller.preparer;
 
-  /// [HomePage.engines] with the chosen translator and voice in their places.
+  late List<VoiceEngine> _voices = widget.voices;
+
+  /// Where the list on screen opens, so it can start at the reader's place.
+  int _anchor = 0;
+
+  /// The paragraphs built right now, when reading without a voice.
+  final _onScreen = <int, BuildContext>{};
+
+  /// Changes whenever saved translations on screen are out of date.
+  int _generation = 0;
+  bool _saidTranslationError = false;
+
+  Language get _target =>
+      languageByCode(widget.preferences.getString(_languageKey)) ?? hindi;
+
+  /// The book's language; English until a book says otherwise.
+  Language get _source {
+    final book = _book;
+    if (book == null) return english;
+    return languageByCode(widget.preferences.getString(_bookLanguageKey)) ??
+        _detected;
+  }
+
+  Language _detected = english;
+
+  bool get _translating => _source.code != _target.code;
+  bool get _readOnly => widget.preferences.getBool(_readOnlyKey) ?? false;
+
+  /// What reading the open book the chosen way needs set up.
   List<Engine> get _engines => [
-    for (final engine in widget.engines)
-      switch (engine) {
-        TranslationEngine() => _controller.preparer.translator,
-        VoiceEngine() => _controller.preparer.voice,
-        _ => engine,
-      },
+    if (_translating) _preparer.translator,
+    if (!_readOnly) _preparer.voice,
   ];
 
   @override
@@ -94,42 +135,102 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// Which translator it is, whatever languages it is set to.
+  String _family(TranslationEngine translator) =>
+      translator.id.split(':').first;
+
   Future<void> _load() async {
     final saved = widget.preferences.getString(_translatorKey);
     for (final translator in widget.translators) {
       // A removed key falls back to the default translator.
-      if (translator.id == saved &&
+      if (_family(translator) == saved &&
           (translator is! KeyedTranslator || translator.apiKey.isNotEmpty)) {
         _controller.preparer.translator = translator;
       }
     }
-    final voice = widget.preferences.getString(_voiceKey);
-    for (final candidate in widget.voices) {
-      if (candidate.id == voice) _controller.preparer.voice = candidate;
-    }
     unawaited(_controller.output.setSpeed(_speed));
-    // Apart, so a broken engine never hides the saved book.
-    try {
-      await _checkEngines();
-    } catch (e) {
-      debugPrint('Engine check failed: $e');
-      _say('Something is wrong with the reading setup. Try reinstalling.');
-    }
+    // The book first, as its language decides what is needed.
     try {
       if (await widget.bookFile.exists()) {
-        final book = await _parseInBackground(
+        final book = await _parse(
           await widget.bookFile.readAsBytes(),
+          widget.preferences.getString(_bookNameKey) ?? 'Book',
         );
-        await _openPeople(book);
+        _detected = detectLanguage(book.paragraphs, book.language);
         _show(book, widget.preferences.getInt(_positionKey) ?? book.start);
       }
     } catch (e) {
       debugPrint('Opening the saved book failed: $e');
       _say('Couldn’t open the last book.');
+    }
+    // Apart, so a broken engine never hides the saved book.
+    try {
+      await _applyLanguages();
+    } catch (e) {
+      debugPrint('Engine check failed: $e');
+      _say('Something is wrong with the reading setup. Try reinstalling.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<EpubBook> _parse(Uint8List bytes, String name) => isPdf(bytes)
+      ? parsePdf(
+          bytes,
+          name.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
+        )
+      : _parseInBackground(bytes);
+
+  /// Points the engines at the book's language and the one wanted.
+  Future<void> _applyLanguages() async {
+    for (final translator in [...widget.translators, _preparer.translator]) {
+      translator.translateBetween(_source, _target);
+    }
+    _preparer
+      ..translating = _translating
+      ..language = _target;
+    final voicesFor = widget.voicesFor;
+    if (voicesFor != null) _voices = await voicesFor(_target);
+    final saved = widget.preferences.getString(_voiceKey);
+    final voice =
+        _voices.where((v) => v.id == saved).firstOrNull ?? _voices.firstOrNull;
+    if (voice != null) _preparer.voice = voice;
+    final book = _book;
+    if (book != null) await _openPeople(book);
+    _generation++;
+    _saidTranslationError = false;
+    await _checkEngines();
+  }
+
+  /// Stops reading, changes something, and checks what that calls for.
+  Future<void> _change(Future<void> Function() change) async {
+    setState(() => _busy = true);
+    try {
+      await _controller.stop();
+      // The paragraph in hand still needs the old settings.
+      await _preparer.idle;
+      _setupError = null;
+      await change();
+      await _applyLanguages();
+    } catch (e) {
+      debugPrint('Changing the setup failed: $e');
+      _say('Couldn’t change that.');
+    } finally {
+      _anchorHere();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _anchorHere() {
+    final book = _book;
+    if (book == null) return;
+    final chapter = book.chapters[_chapter];
+    _anchor = book.chapterOf(_position) == _chapter ? _position : chapter.start;
+    _onScreen.clear();
+  }
+
+  Future<void> _setLanguage(Language language) =>
+      _change(() => widget.preferences.setString(_languageKey, language.code));
 
   Future<void> _checkEngines() async {
     final missing = [
@@ -140,9 +241,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openPeople(EpubBook book) async {
-    _controller.preparer.book = await BookContext.open(
+    _preparer.book = await BookContext.open(
       Directory(p.join(widget.bookFile.parent.path, 'people')),
       book.paragraphs,
+      language: _target.code,
     );
   }
 
@@ -154,7 +256,10 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (context) => PeoplePage(book: people)),
     );
     // What was already prepared used the old details.
-    if (changed == true && mounted) await _controller.stop();
+    if (changed == true && mounted) {
+      await _controller.stop();
+      setState(() => _generation++);
+    }
   }
 
   void _show(EpubBook book, int position) {
@@ -164,6 +269,7 @@ class _HomePageState extends State<HomePage> {
       _book = book;
       _position = position.clamp(0, book.paragraphs.length - 1);
       _chapter = book.chapterOf(_position);
+      _anchorHere();
     });
   }
 
@@ -173,7 +279,11 @@ class _HomePageState extends State<HomePage> {
     final state = _controller.state;
     if (state != ReadingState.idle && _controller.index != _position) {
       _position = _controller.index;
-      _chapter = book.chapterOf(_position);
+      final chapter = book.chapterOf(_position);
+      if (chapter != _chapter) {
+        _chapter = chapter;
+        _anchorHere();
+      }
       widget.preferences.setInt(_positionKey, _position);
     }
     if (state == ReadingState.error) {
@@ -206,12 +316,17 @@ class _HomePageState extends State<HomePage> {
     setState(() => _busy = true);
     try {
       final bytes = await file.readAsBytes();
-      final book = await _parseInBackground(bytes);
+      final book = await _parse(bytes, file.name);
       await _controller.stop();
+      await _preparer.idle;
       await widget.bookFile.writeAsBytes(bytes);
+      await widget.preferences.setString(_bookNameKey, file.name);
       await widget.preferences.setInt(_positionKey, book.start);
-      await _openPeople(book);
+      // What was said about the last book's language says nothing of this one.
+      await widget.preferences.remove(_bookLanguageKey);
+      _detected = detectLanguage(book.paragraphs, book.language);
       _show(book, book.start);
+      await _applyLanguages();
     } on EpubException catch (e) {
       debugPrint('$e');
       _say(e.message);
@@ -257,48 +372,29 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _use(TranslationEngine translator) async {
-    final previous = _controller.preparer.translator;
+    final previous = _preparer.translator;
     if (translator is KeyedTranslator && translator.apiKey.isEmpty) {
       if (!await _editKey(translator) || translator.apiKey.isEmpty) return;
     }
     if (translator == previous) return;
-    setState(() => _busy = true);
-    try {
-      await _controller.stop();
-      // The paragraph in hand still needs the old model.
-      await _controller.preparer.idle;
+    await _change(() async {
       await previous.dispose();
-      _controller.preparer.translator = translator;
-      _setupError = null;
-      await widget.preferences.setString(_translatorKey, translator.id);
-      await _checkEngines();
-    } catch (e) {
-      debugPrint('Switching translator failed: $e');
-      _say('Couldn’t switch the translator.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      _preparer.translator = translator;
+      await widget.preferences.setString(_translatorKey, _family(translator));
+    });
   }
 
   Future<void> _useVoice(VoiceEngine voice) async {
-    final previous = _controller.preparer.voice;
+    final previous = _preparer.voice;
     if (voice == previous) return;
-    setState(() => _busy = true);
-    try {
-      await _controller.stop();
-      await _controller.preparer.idle;
+    await _change(() async {
       await previous.dispose();
-      _controller.preparer.voice = voice;
-      _setupError = null;
       await widget.preferences.setString(_voiceKey, voice.id);
-      await _checkEngines();
-    } catch (e) {
-      debugPrint('Switching voice failed: $e');
-      _say('Couldn’t switch the voice.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
+
+  Future<void> _setReadOnly(bool readOnly) =>
+      _change(() => widget.preferences.setBool(_readOnlyKey, readOnly));
 
   /// Returns whether something was saved.
   Future<bool> _editKey(KeyedTranslator translator) async {
@@ -319,7 +415,7 @@ class _HomePageState extends State<HomePage> {
   double get _textSize => widget.preferences.getDouble(_textSizeKey) ?? 1;
 
   Future<void> _openSettings() async {
-    final picked = await showModalBottomSheet<Engine>(
+    final picked = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -334,17 +430,32 @@ class _HomePageState extends State<HomePage> {
           widget.preferences.setDouble(_textSizeKey, size);
           setState(() {});
         },
-        voices: widget.voices,
+        voices: _voices,
         translators: widget.translators,
-        voice: _controller.preparer.voice,
-        translator: _controller.preparer.translator,
+        voice: _preparer.voice,
+        translator: _preparer.translator,
         onEditKey: _editKey,
-        took: _controller.preparer.lastTranslationTime,
+        bookLanguage: _source,
+        language: _target,
+        readOnly: _readOnly,
+        took: _preparer.lastTranslationTime,
       ),
     );
     if (!mounted) return;
     if (picked is TranslationEngine) await _use(picked);
     if (picked is VoiceEngine) await _useVoice(picked);
+    if (picked is LanguageChoice) {
+      if (picked.ofBook) {
+        await _change(
+          () => widget.preferences.setString(
+            _bookLanguageKey,
+            picked.language.code,
+          ),
+        );
+      } else {
+        await _setLanguage(picked.language);
+      }
+    }
   }
 
   void _say(String message) {
@@ -375,6 +486,115 @@ class _HomePageState extends State<HomePage> {
       case ReadingState.idle || ReadingState.error:
         _start(_position);
     }
+  }
+
+  void _showChapter(int chapter) {
+    final book = _book!;
+    setState(() {
+      _chapter = chapter;
+      // Reading on screen, being in a chapter is where you are.
+      if (_readOnly) {
+        _position = book.chapters[chapter].start;
+        widget.preferences.setInt(_positionKey, _position);
+      }
+      _anchorHere();
+    });
+  }
+
+  /// Notes the first paragraph in view once scrolling stops.
+  bool _keepPlace(ScrollEndNotification notification) {
+    final viewport = notification.context?.findRenderObject();
+    if (viewport is! RenderBox) return false;
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    for (final index in _onScreen.keys.toList()..sort()) {
+      final box = _onScreen[index]?.findRenderObject();
+      if (box is! RenderBox || !box.attached) continue;
+      if (box.localToGlobal(Offset.zero).dy + box.size.height <= top + 8) {
+        continue;
+      }
+      _position = index;
+      widget.preferences.setInt(_positionKey, index);
+      break;
+    }
+    return false;
+  }
+
+  Widget _paragraph(EpubBook book, int index) {
+    final current = index == _position;
+    if (!_readOnly) {
+      return ParagraphTile(
+        key: current ? _currentTile : null,
+        original: book.paragraphs[index],
+        translation:
+            current && _translating && _controller.state != ReadingState.idle
+            ? _controller.hindi
+            : null,
+        from: _source,
+        to: _target,
+        current: current,
+        onTap: () => _start(index),
+      );
+    }
+    return _Tracked(
+      key: ValueKey((index, _generation)),
+      index: index,
+      onScreen: _onScreen,
+      child: ReadingTile(
+        original: book.paragraphs[index],
+        from: _source,
+        to: _target,
+        translate: (wanted) => _preparer.translate(
+          book.paragraphs[index],
+          earlier: _controller.earlierThan(index),
+          passage: _controller.passageAt(index),
+          wanted: wanted,
+        ),
+        onError: (e) {
+          debugPrint('Translating failed: $e');
+          if (e is EngineException && !_saidTranslationError) {
+            _saidTranslationError = true;
+            _say(e.message);
+          }
+        },
+      ),
+    );
+  }
+
+  /// The chapter, opening at [_anchor] and scrolling both ways from it.
+  Widget _chapterList(EpubBook book, Chapter chapter) {
+    const center = ValueKey('anchor');
+    final last = _chapter == book.chapters.length - 1;
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: _readOnly ? _keepPlace : null,
+      child: CustomScrollView(
+        key: ValueKey((_chapter, _anchor, _readOnly)),
+        center: center,
+        slivers: [
+          SliverList.builder(
+            itemCount: _anchor - chapter.start,
+            itemBuilder: (context, i) => _paragraph(book, _anchor - 1 - i),
+          ),
+          SliverPadding(
+            key: center,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            sliver: SliverList.builder(
+              itemCount: chapter.start + chapter.length - _anchor,
+              itemBuilder: (context, i) => _paragraph(book, _anchor + i),
+            ),
+          ),
+          if (_readOnly && !last)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: OutlinedButton(
+                  onPressed: () => _showChapter(_chapter + 1),
+                  child: const Text('Next chapter'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _pickChapter(EpubBook book) async {
@@ -409,7 +629,7 @@ class _HomePageState extends State<HomePage> {
         );
       },
     );
-    if (picked != null && mounted) setState(() => _chapter = picked);
+    if (picked != null && mounted) _showChapter(picked);
   }
 
   @override
@@ -426,13 +646,18 @@ class _HomePageState extends State<HomePage> {
           progress: _setupProgress,
           error: _setupError,
           onDownload: _setUp,
+          language: _target,
+          onLanguage: _setLanguage,
           alternatives: {
+            if (!_readOnly && _missing.contains(_preparer.voice))
+              'Read without a voice': () => _setReadOnly(true),
             if (widget.translators.isNotEmpty &&
-                _controller.preparer.translator != widget.translators.first)
+                _missing.contains(_preparer.translator) &&
+                _preparer.translator != widget.translators.first)
               'Use Google ML Kit instead': () => _use(widget.translators.first),
-            for (final voice in widget.voices)
-              if (voice != _controller.preparer.voice &&
-                  _missing.contains(_controller.preparer.voice))
+            for (final voice in _voices)
+              if (voice != _preparer.voice &&
+                  _missing.contains(_preparer.voice))
                 'Use ${voice.label} instead': () => _useVoice(voice),
           },
         ),
@@ -447,11 +672,18 @@ class _HomePageState extends State<HomePage> {
         title: _title(book),
         actions: [
           IconButton(
-            tooltip: 'Listening settings',
+            tooltip: 'Settings',
             icon: const Icon(Icons.tune),
             onPressed: _openSettings,
           ),
-          if (_controller.preparer.translator is ContextualTranslator)
+          IconButton(
+            tooltip: _readOnly ? 'Listen' : 'Read without a voice',
+            icon: Icon(
+              _readOnly ? Icons.headphones_outlined : Icons.menu_book_outlined,
+            ),
+            onPressed: () => _setReadOnly(!_readOnly),
+          ),
+          if (_translating && _preparer.translator is ContextualTranslator)
             IconButton(
               tooltip: 'People in this book',
               icon: const Icon(Icons.people_outline),
@@ -471,33 +703,18 @@ class _HomePageState extends State<HomePage> {
             MediaQuery.textScalerOf(context).scale(1) * _textSize,
           ),
         ),
-        child: ListView.builder(
-          key: ValueKey(_chapter),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: chapter.length,
-          itemBuilder: (context, i) {
-            final index = chapter.start + i;
-            final current = index == _position;
-            return ParagraphTile(
-              key: current ? _currentTile : null,
-              english: book.paragraphs[index],
-              hindi: current && _controller.state != ReadingState.idle
-                  ? _controller.hindi
-                  : null,
-              current: current,
-              onTap: () => _start(index),
-            );
-          },
-        ),
+        child: _chapterList(book, chapter),
       ),
-      bottomNavigationBar: PlayerBar(
-        state: _controller.state,
-        paragraph: here >= 0 && here < chapter.length ? here : 0,
-        length: chapter.length,
-        onPrevious: () => _start(_position - 1),
-        onPlayPause: _playPause,
-        onNext: () => _start(_position + 1),
-      ),
+      bottomNavigationBar: _readOnly
+          ? null
+          : PlayerBar(
+              state: _controller.state,
+              paragraph: here >= 0 && here < chapter.length ? here : 0,
+              length: chapter.length,
+              onPrevious: () => _start(_position - 1),
+              onPlayPause: _playPause,
+              onNext: () => _start(_position + 1),
+            ),
     );
   }
 
@@ -559,19 +776,57 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Choose an English EPUB without DRM. It stays on this phone.',
+              'Choose an EPUB or PDF without DRM. It stays on this phone.',
               textAlign: TextAlign.center,
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
+            LanguagePicker(
+              label: 'My language',
+              value: _target,
+              onChanged: _setLanguage,
+            ),
+            const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _open,
               icon: const Icon(Icons.folder_open_outlined),
-              label: const Text('Open an EPUB'),
+              label: const Text('Open a book'),
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Records that a paragraph is built, for finding the reader's place.
+class _Tracked extends StatefulWidget {
+  final int index;
+  final Map<int, BuildContext> onScreen;
+  final Widget child;
+  const _Tracked({
+    super.key,
+    required this.index,
+    required this.onScreen,
+    required this.child,
+  });
+
+  @override
+  State<_Tracked> createState() => _TrackedState();
+}
+
+class _TrackedState extends State<_Tracked> {
+  @override
+  void dispose() {
+    if (widget.onScreen[widget.index] == context) {
+      widget.onScreen.remove(widget.index);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    widget.onScreen[widget.index] = context;
+    return widget.child;
   }
 }

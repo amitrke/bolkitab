@@ -49,6 +49,16 @@ void main() {
     }
   }
 
+  /// For work that takes several turns of real file IO.
+  Future<void> waitFor(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+  }
+
   Future<void> start(
     WidgetTester tester,
     List<Engine> engines, {
@@ -86,12 +96,12 @@ void main() {
     await start(tester, [FakeTranslator()..ready = false, FakeVoice()]);
     expect(find.text('Fake translation model'), findsOneWidget);
     expect(find.text('Fake voice model'), findsNothing);
-    expect(find.text('Open an EPUB'), findsNothing);
+    expect(find.text('Open a book'), findsNothing);
 
     await tester.tap(find.text('Download'));
     await settle(tester);
     expect(find.text('Download'), findsNothing);
-    expect(find.text('Open an EPUB'), findsOneWidget);
+    expect(find.text('Open a book'), findsOneWidget);
   });
 
   testWidgets('leaves a missing voice for one that is there', (tester) async {
@@ -100,7 +110,7 @@ void main() {
     await start(tester, [FakeTranslator(), phone], voices: [phone, download]);
     await tester.tap(find.text('Use Other voice instead'));
     await settle(tester);
-    expect(find.text('Open an EPUB'), findsOneWidget);
+    expect(find.text('Open a book'), findsOneWidget);
   });
 
   testWidgets('switches to another translator and back', (tester) async {
@@ -109,7 +119,7 @@ void main() {
     final first = FakeTranslator();
     await start(tester, [first, FakeVoice()], translators: [first, other]);
 
-    await tester.tap(find.byTooltip('Listening settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await settle(tester);
     await tester.ensureVisible(find.text('Other translator'));
     await settle(tester);
@@ -125,7 +135,7 @@ void main() {
   testWidgets('keeps the chosen speed and text size', (tester) async {
     File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
     await start(tester, [FakeTranslator(), FakeVoice()]);
-    await tester.tap(find.byTooltip('Listening settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await settle(tester);
     await tester.tap(find.text('1.25×'));
     await tester.tap(find.text('Large'));
@@ -171,5 +181,54 @@ void main() {
     await settle(tester);
     expect(find.text('Second file.'), findsOneWidget);
     expect(find.text('First paragraph.'), findsNothing);
+  });
+
+  testWidgets('reads without a voice, translating what is on screen', (
+    tester,
+  ) async {
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    final voice = FakeVoice()..ready = false;
+    final translator = FakeTranslator();
+    await start(tester, [translator, voice]);
+    await tester.tap(find.text('Read without a voice'));
+    await settle(tester);
+
+    await waitFor(tester, find.text('hi:First paragraph.'));
+    expect(find.text('hi:First paragraph.'), findsOneWidget);
+    expect(voice.spoken, isEmpty);
+    await tester.tap(find.text('hi:First paragraph.'));
+    await settle(tester);
+    expect(find.text('First paragraph.'), findsOneWidget);
+    await tester.tap(find.text('Next chapter'));
+    await settle(tester);
+    await waitFor(tester, find.text('hi:Second file.'));
+    expect(find.text('hi:Second file.'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getInt('position'), 4);
+  });
+
+  testWidgets('translates nothing in the language already wanted', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'language': 'en'});
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    final translator = FakeTranslator()..ready = false;
+    await start(tester, [translator, FakeVoice()]);
+    expect(find.text('Download'), findsNothing);
+    expect(find.text('First paragraph.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Read without a voice'));
+    await settle(tester);
+    expect(translator.translated, isEmpty);
+  });
+
+  testWidgets('opens at the saved place', (tester) async {
+    SharedPreferences.setMockInitialValues({'position': 2});
+    File('${folder.path}/book.epub').writeAsBytesSync(epub({}));
+    await start(tester, [FakeTranslator(), FakeVoice()]);
+    final top = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    expect(
+      tester.getTopLeft(find.text('First paragraph.')).dy - top,
+      lessThan(40),
+    );
   });
 }

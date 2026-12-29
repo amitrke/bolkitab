@@ -1,10 +1,13 @@
+import '../language.dart';
+
 /// What the translators that understand instructions are told.
-const translationSystem =
-    'You translate English books into natural spoken Hindi. Reply with only '
-    'the Hindi translation of the paragraph to translate. Use each speaker’s '
-    'gender for Hindi verb forms. Write every word, including names, in '
-    'Devanagari, and use correct Hindi grammar. When a list of the people in '
-    'the book is given, use their gender and the Hindi spelling of their names.';
+String translationSystem(Language from, Language to) =>
+    'You translate ${from.name} books into natural spoken ${to.name}. Reply '
+    'with only the ${to.name} translation of the paragraph to translate. Use '
+    'each speaker’s gender for verb forms where ${to.name} has them. Write '
+    'every word, including names, in the usual script of ${to.name}, and use '
+    'correct grammar. When a list of the people in the book is given, use '
+    'their gender and the ${to.name} spelling of their names.';
 
 /// How much of the preceding text is sent along, in characters.
 const _contextLimit = 1500;

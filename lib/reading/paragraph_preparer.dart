@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../engines/engine.dart';
+import '../language.dart';
 import 'book_context.dart';
 
 /// A stretch of the book that is read once for its people, ahead of
@@ -25,7 +26,7 @@ class PreparedParagraph {
 /// Thrown for a queued paragraph that is no longer wanted.
 class Superseded implements Exception {}
 
-/// Turns paragraphs into Hindi text and audio, one at a time, and keeps both on
+/// Turns paragraphs into translated text and audio, one at a time, and keeps both on
 /// disk so replaying costs nothing.
 class ParagraphPreparer {
   /// Change only while nothing is being prepared; see [idle].
@@ -33,6 +34,13 @@ class ParagraphPreparer {
   VoiceEngine voice;
   final Directory cache;
   ParagraphPreparer(this.translator, this.voice, this.cache);
+
+  /// False when the book is already in the language wanted, so its own text is
+  /// read.
+  bool translating = true;
+
+  /// The language wanted.
+  Language language = hindi;
 
   /// The open book's people, for translators that use context.
   BookContext? book;
@@ -71,6 +79,24 @@ class ParagraphPreparer {
     return job;
   }
 
+  /// The translation alone, for reading on screen; null if [wanted] said no by
+  /// the time its turn came.
+  Future<String?> translate(
+    String english, {
+    List<String> earlier = const [],
+    Passage? passage,
+    bool Function()? wanted,
+  }) {
+    if (!translating) return Future.value(english);
+    final job = _tail.then((_) async {
+      if (wanted != null && !wanted()) return null;
+      await cache.create(recursive: true);
+      return _text(english, earlier, passage);
+    });
+    _tail = job.then<void>((_) {}, onError: (_) {});
+    return job;
+  }
+
   String _key(String s) => sha256.convert(utf8.encode(s)).toString();
 
   Future<List<String>> _people(
@@ -85,7 +111,10 @@ class ParagraphPreparer {
         !context.isScanned(passage.block) &&
         !_failedScans.contains((context, passage.block))) {
       try {
-        final reply = await engine.complete(characterSystem, passage.text);
+        final reply = await engine.complete(
+          characterSystem(language),
+          passage.text,
+        );
         await context.learn(passage.block, parseCharacters(reply));
       } catch (e) {
         // The paragraph can still be translated without the list.
@@ -104,6 +133,23 @@ class ParagraphPreparer {
   ) async {
     if (!_wanted.contains(english)) throw Superseded();
     await cache.create(recursive: true);
+    final text = translating ? await _text(english, earlier, passage) : english;
+    final speaker = voice;
+    final audio = p.join(
+      cache.path,
+      '${_key('${speaker.id}\n$text')}.${speaker.fileExtension}',
+    );
+    if (!await File(audio).exists()) {
+      await _atomically(audio, (part) => speaker.synthesize(text, part));
+    }
+    return PreparedParagraph(text, audio);
+  }
+
+  Future<String> _text(
+    String english,
+    List<String> earlier,
+    Passage? passage,
+  ) async {
     final engine = translator;
     final people = await _people(engine, english, earlier, passage);
     final source = engine.usesContext
@@ -125,15 +171,7 @@ class ParagraphPreparer {
         await File(part).writeAsString(hindi);
       });
     }
-    final speaker = voice;
-    final audio = p.join(
-      cache.path,
-      '${_key('${speaker.id}\n$hindi')}.${speaker.fileExtension}',
-    );
-    if (!await File(audio).exists()) {
-      await _atomically(audio, (part) => speaker.synthesize(hindi, part));
-    }
-    return PreparedParagraph(hindi, audio);
+    return hindi;
   }
 
   /// A file only gets its final name once it is complete.

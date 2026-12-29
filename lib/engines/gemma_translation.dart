@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 
+import '../language.dart';
+import '../language.dart' as lang;
 import 'engine.dart';
 import 'translation_prompt.dart';
 
@@ -32,8 +34,16 @@ class GemmaTranslation implements ContextualTranslator {
   static Future<int?> androidSdk() =>
       const MethodChannel('bolkitab/device').invokeMethod<int>('sdkInt');
 
+  Language _from = lang.english, _to = lang.hindi;
+
   @override
-  String get id => 'gemma-4-e2b';
+  void translateBetween(Language from, Language to) {
+    _from = from;
+    _to = to;
+  }
+
+  @override
+  String get id => 'gemma-4-e2b:${_from.code}-${_to.code}';
 
   @override
   String get label => 'Gemma (on this phone)';
@@ -105,7 +115,7 @@ class GemmaTranslation implements ContextualTranslator {
     List<String> earlier = const [],
     List<String> characters = const [],
   }) => complete(
-    translationSystem,
+    translationSystem(_from, _to),
     translationPrompt(english, earlier, characters),
   );
 

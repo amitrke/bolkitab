@@ -20,8 +20,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
   final translator = MlKitTranslation();
-  final voices = await SystemVoice.available();
-  final voice = voices.first;
+  final voice = SystemVoice();
   final translators = <TranslationEngine>[
     translator,
     if (await GemmaTranslation.isSupported()) GemmaTranslation(),
@@ -43,7 +42,7 @@ Future<void> main() async {
         handler: handler,
         engines: [translator, voice],
         translators: translators,
-        voices: voices,
+        voicesFor: SystemVoice.available,
         bookFile: File(p.join(support.path, 'book.epub')),
         preferences: await SharedPreferences.getInstance(),
       ),

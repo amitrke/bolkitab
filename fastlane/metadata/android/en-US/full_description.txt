@@ -1,13 +1,16 @@
-BolKitab opens an English EPUB book, translates it into Hindi a few paragraphs at a time and reads it aloud.
+BolKitab opens an EPUB or PDF book, translates it into your language if it needs to, and reads it aloud or shows it for you to read.
 
 HOW IT WORKS
-• Open a DRM-free EPUB and tap the paragraph to start from
+• Open a DRM-free EPUB or PDF and tap the paragraph to start from
 • Listen with the screen off, with play, pause and skip controls
-• See the Hindi and the English of what is being read
+• Or read without a voice
 • Choose the reading speed and text size
 
+LANGUAGES
+English, Hindi, Bengali, Gujarati, Kannada, Marathi, Tamil, Telugu and Urdu. A book already in your language is not translated.
+
 VOICE
-• Uses your phone's own Hindi voice. If it has none, add one in the phone's text-to-speech settings.
+• Uses your phone's own voice for your language. If it has none, add one in the phone's text-to-speech settings.
 
 TRANSLATORS
 • Google ML Kit, on your phone (the default)
@@ -19,4 +22,4 @@ Translation is done by machine and will have mistakes, including names and gende
 FREE AND OPEN SOURCE
 No ads, no account, no charges. Your books stay on your phone, except text you choose to have translated online.
 
-BolKitab does not include books and cannot open DRM-protected ones.
+BolKitab does not include books and cannot open DRM-protected or scanned ones.

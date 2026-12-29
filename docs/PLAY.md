@@ -45,6 +45,10 @@ YouTube as unlisted; the link is entered in Play Console and left out here.
 
 ## Before production
 
+- The store description in the repository now covers languages, PDF and reading
+  without a voice. Play Console still has the one for build 115; update it only
+  if a later build is the one released.
+
 - Test the build without the downloadable voices on a real phone, including
   background playback with the screen locked. The build before it (`b46935b`)
   read aloud properly, as reported on 29 December 2026. Gemma has not been

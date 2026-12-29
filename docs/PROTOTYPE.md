@@ -60,6 +60,26 @@ the phone's own) are chosen beside the voice and translator. An Android phone
 with several Hindi voices lists each. Tried on an emulator, which has no Hindi
 voice: the phone's speech was checked with an English one standing in.
 
+## Languages, PDF and reading without a voice
+
+Added after build 115. You choose your language (English, Hindi, Bengali,
+Gujarati, Kannada, Marathi, Tamil, Telugu or Urdu). The book's language is
+worked out from its letters, any Latin-letter book counting as English, and can
+be changed in the settings. Nothing is translated when the two match.
+
+The book button reads without a voice: paragraphs are translated as they come
+into view, a tap shows the original, and no voice is needed.
+
+PDFs are read with `pdfrx` (PDFium). Lines are joined into paragraphs, and page
+numbers and repeated headers are dropped. Chapters come from the PDF's contents
+list, or else every ten pages. Scanned PDFs have no text. Some PDFs in Indian
+languages hold letters that don't come out as they look. Columns, footnotes and
+tables are not handled.
+
+On the emulator: reading without a voice in Hindi, a small made-up PDF, and a
+Hindi EPUB were tried. Not tried: listening in the new build, any language other
+than Hindi and English, a real PDF, iOS.
+
 ## People in the book
 
 With a translator that takes instructions (Gemma, NVIDIA), each block of ten

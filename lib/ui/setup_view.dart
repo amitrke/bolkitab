@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../engines/engine.dart';
 import '../engines/system_voice.dart';
+import '../language.dart';
+import 'language_picker.dart';
 
 /// The one-time download, shown before anything else.
 class SetupView extends StatelessWidget {
@@ -17,6 +19,10 @@ class SetupView extends StatelessWidget {
 
   /// Other ways off this screen, by button label.
   final Map<String, VoidCallback> alternatives;
+
+  /// The language wanted, chosen here before anything is downloaded for it.
+  final Language language;
+  final ValueChanged<Language> onLanguage;
   const SetupView({
     super.key,
     required this.missing,
@@ -25,6 +31,8 @@ class SetupView extends StatelessWidget {
     required this.error,
     required this.onDownload,
     this.alternatives = const {},
+    required this.language,
+    required this.onLanguage,
   });
 
   @override
@@ -48,7 +56,7 @@ class SetupView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Listen to your books in Hindi',
+                  'Your books, in your language',
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -59,6 +67,14 @@ class SetupView extends StatelessWidget {
                   style: muted,
                 ),
                 const SizedBox(height: 24),
+                if (status == null) ...[
+                  LanguagePicker(
+                    label: 'My language',
+                    value: language,
+                    onChanged: onLanguage,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 for (final engine in missing)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),

@@ -1,18 +1,39 @@
 import 'package:flutter/material.dart';
 
-/// A paragraph of the book. The one being read is a card with the Hindi as the
-/// main text and the English under it.
-class ParagraphTile extends StatelessWidget {
-  final String english;
+import '../language.dart';
 
-  /// The translation being heard; null until it is ready.
-  final String? hindi;
+/// Text in one of the book's languages, running the right way.
+class BookText extends StatelessWidget {
+  final String text;
+  final Language language;
+  final TextStyle? style;
+  const BookText(this.text, this.language, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: style,
+    textDirection: language.rightToLeft ? TextDirection.rtl : TextDirection.ltr,
+  );
+}
+
+/// A paragraph of the book. The one being read is a card with the
+/// translation as the main text and the original under it.
+class ParagraphTile extends StatelessWidget {
+  final String original;
+
+  /// The translation being heard; null until it is ready, or when the book
+  /// needs none.
+  final String? translation;
+  final Language from, to;
   final bool current;
   final VoidCallback onTap;
   const ParagraphTile({
     super.key,
-    required this.english,
-    required this.hindi,
+    required this.original,
+    required this.translation,
+    required this.from,
+    required this.to,
     required this.current,
     required this.onTap,
   });
@@ -37,17 +58,19 @@ class ParagraphTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: !current
-                ? Text(english, style: plain)
-                : hindi == null
-                ? Text(
-                    english,
+                ? BookText(original, from, style: plain)
+                : translation == null
+                ? BookText(
+                    original,
+                    from,
                     style: plain?.copyWith(color: colors.onPrimaryContainer),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        hindi!,
+                      BookText(
+                        translation!,
+                        to,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontSize: 19,
                           fontWeight: FontWeight.w400,
@@ -56,7 +79,7 @@ class ParagraphTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text(english, style: muted),
+                      BookText(original, from, style: muted),
                     ],
                   ),
           ),
