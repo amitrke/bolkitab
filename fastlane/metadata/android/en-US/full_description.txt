@@ -1,0 +1,23 @@
+BolKitab opens an English EPUB book, translates it into Hindi a few paragraphs at a time and reads it aloud.
+
+HOW IT WORKS
+• Open a DRM-free EPUB and tap the paragraph to start from
+• Listen with the screen off, with play, pause and skip controls
+• See the Hindi and the English of what is being read
+• Choose the reading speed and text size
+
+VOICES
+• Your phone's own Hindi voice
+• Or download the Pratham or Priyamvada voice (about 65 MB each)
+
+TRANSLATORS
+• Google ML Kit, on your phone (the default)
+• Gemma, on newer phones: a large download that follows the context better
+• NVIDIA Nemotron, online, with your own API key
+
+Translation is done by machine and will have mistakes, including names and genders. With Gemma or NVIDIA, BolKitab keeps a list of the people in each book, which you can correct.
+
+FREE AND OPEN SOURCE
+No ads, no account, no charges. Your books stay on your phone, except text you choose to have translated online.
+
+BolKitab does not include books and cannot open DRM-protected ones.

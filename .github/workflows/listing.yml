@@ -3,16 +3,9 @@ name: Upload Play listing images
 # Sends the icon and screenshots in fastlane/metadata/android to Google Play.
 # They replace what is there.
 #
-# It runs on pushes to develop only while the app is unpublished. Before the
-# first production release, remove the push trigger so that develop cannot
-# change the public listing.
+# Run by hand, so that a push to develop cannot change the public listing.
 on:
   workflow_dispatch:
-  push:
-    branches: [develop]
-    paths:
-      - 'fastlane/**'
-      - '.github/workflows/listing.yml'
 
 concurrency:
   # Its own group: waiting on a release run would mean waiting on its iOS job.

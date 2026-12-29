@@ -3,7 +3,8 @@
 `.github/workflows/release.yml` sends test builds to Google Play internal testing
 and TestFlight. It follows `amitrke/voice-notes`; see that repository's
 `docs/RELEASING.md` for how the shared Play service account and Apple's
-cloud-managed signing work. There is no production release workflow yet.
+cloud-managed signing work. There is no production release workflow yet; see [PLAY.md](PLAY.md) for the
+first release.
 
 | Trigger | Result |
 |---|---|
@@ -20,10 +21,11 @@ A store whose secrets are missing is still compiled, then skipped with a notice.
 
 ## Play icon and screenshots
 
-They live in `fastlane/metadata/android/en-US/images`. A push to `develop` that
-changes `fastlane/` uploads them (`.github/workflows/listing.yml`). Remove that
-push trigger before the app is published. The screenshots show the story that
-`tool/screenshots/sample_book.py` writes, never a real book.
+They live in `fastlane/metadata/android/en-US/images`; running the "Upload Play
+listing images" workflow sends them (`.github/workflows/listing.yml`). The
+listing text beside them is entered in Play Console by hand for now. The
+screenshots show the story that `tool/screenshots/sample_book.py` writes, never
+a real book.
 `tool/icon/make_icons.py` redraws the icon.
 
 While the app is a draft in Play, the service account also needs **Edit and
