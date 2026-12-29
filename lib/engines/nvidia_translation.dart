@@ -9,8 +9,8 @@ import 'translation_prompt.dart';
 
 /// NVIDIA's hosted models, with the user's own key.
 class NvidiaTranslation implements KeyedTranslator {
-  /// Its model card lists Hindi.
-  static const _defaultModel = 'nvidia/nemotron-3-ultra-550b-a55b';
+  /// Wrote the best Hindi of the models tried that answered in time.
+  static const _defaultModel = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
   static final _url = Uri.parse(
     'https://integrate.api.nvidia.com/v1/chat/completions',
   );

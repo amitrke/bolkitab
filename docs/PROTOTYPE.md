@@ -46,10 +46,12 @@ speed, memory and playback with the screen off are all unverified.
 ## NVIDIA translator (your own key)
 
 Chosen with the translate button, on any phone. Calls NVIDIA's hosted
-chat completions with the same context as Gemma; the default model is Nemotron 3
-Ultra, whose card lists Hindi, and the name is editable. The key stays in the
+chat completions with the same context as Gemma; the default model is Nemotron 3.5
+Super, and the name is editable. The key stays in the
 phone's secure storage and out of backups. NVIDIA's free access is for trial
-use. **Not yet run with a real key**: Hindi quality and speed are unknown.
+use. A test with a real key on a PC: about 6 s for ten short paragraphs, good
+grammar, and wrong gender when it is only revealed in later text. Not tried in
+the app.
 
 ## Known gaps
 
