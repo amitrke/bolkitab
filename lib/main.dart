@@ -9,7 +9,6 @@ import 'engines/engine.dart';
 import 'engines/gemma_translation.dart';
 import 'engines/mlkit_translation.dart';
 import 'engines/nvidia_translation.dart';
-import 'engines/piper_voice.dart';
 import 'engines/system_voice.dart';
 import 'playback/audio_handler.dart';
 import 'reading/paragraph_preparer.dart';
@@ -21,12 +20,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
   final translator = MlKitTranslation();
-  final phoneVoices = await SystemVoice.available();
-  final voice = phoneVoices.first;
-  final voices = <VoiceEngine>[
-    ...phoneVoices,
-    for (final model in piperVoices) PiperVoice(model),
-  ];
+  final voices = await SystemVoice.available();
+  final voice = voices.first;
   final translators = <TranslationEngine>[
     translator,
     if (await GemmaTranslation.isSupported()) GemmaTranslation(),

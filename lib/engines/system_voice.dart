@@ -9,7 +9,7 @@ import 'wav.dart';
 
 const _missing =
     'This phone has no Hindi voice. Add one in the phone’s text-to-speech '
-    'settings, or use the downloadable voice.';
+    'settings.';
 
 /// Whether a voice listed by Android reads Hindi without the internet.
 bool isInstalledHindiVoice(Object? voice) =>

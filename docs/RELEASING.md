@@ -16,9 +16,6 @@ The build number is `github.run_number + 100` on both stores.
 
 A store whose secrets are missing is still compiled, then skipped with a notice.
 
-**Before the first upload:** test builds carry espeak-ng, which is GPL-3 (see
-[PROTOTYPE.md](PROTOTYPE.md)).
-
 ## Play icon and screenshots
 
 They live in `fastlane/metadata/android/en-US/images`; running the "Upload Play

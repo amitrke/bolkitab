@@ -23,7 +23,7 @@ The user gets all the options and picks them in settings, separately for transla
 | Step | On-device | With the user's own key |
 |---|---|---|
 | Translation | IndicTrans2 (ONNX) or Google ML Kit | Sarvam, OpenAI or Gemini |
-| Voice | Piper Hindi voices via sherpa-onnx | Sarvam, OpenAI or Gemini |
+| Voice | The phone's Hindi voice | Sarvam, OpenAI or Gemini |
 
 - One [Android project](https://github.com/Dsyphr/App/pull/1) reports about 236 ms per English to Hindi sentence and about 443 MB of memory with IndicTrans2 200M INT8. This excludes speech.
 - Sarvam lists [translation](https://www.sarvam.ai/api-pricing) at ₹20 per 10,000 characters and [voices](https://www.sarvam.ai/text-to-speech) at about ₹20 to ₹30. At an assumed 2,000 characters a page, that is about ₹8 to ₹10 a page.
@@ -31,7 +31,7 @@ The user gets all the options and picks them in settings, separately for transla
 
 ## Stack
 
-Flutter, like Voice Notes, reusing its sherpa-onnx and API-key handling where it fits.
+Flutter, like Voice Notes, reusing its API-key handling where it fits.
 
 ## Steps
 

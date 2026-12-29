@@ -6,9 +6,8 @@ HOW IT WORKS
 • See the Hindi and the English of what is being read
 • Choose the reading speed and text size
 
-VOICES
-• Your phone's own Hindi voice
-• Or download the Pratham or Priyamvada voice (about 65 MB each)
+VOICE
+• Uses your phone's own Hindi voice. If it has none, add one in the phone's text-to-speech settings.
 
 TRANSLATORS
 • Google ML Kit, on your phone (the default)

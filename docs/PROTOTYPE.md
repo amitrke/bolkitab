@@ -7,9 +7,9 @@ Translations and audio are saved on the phone.
 | Interface (`lib/engines/engine.dart`) | Engine behind it |
 |---|---|
 | `TranslationEngine` | Google ML Kit, on the phone (`hi` model, about 30 MB) |
-| `VoiceEngine` | The phone's Hindi voice; or a download, Piper `pratham` or `priyamvada` through sherpa-onnx (about 65 MB each) |
+| `VoiceEngine` | The phone's Hindi voice |
 
-Neither model is in the app. It lists both downloads and fetches them when you
+The translation model is not in the app. It lists what is missing and fetches them when you
 tap **Download**.
 
 ## Verified on 2026-12-28
@@ -58,8 +58,7 @@ the app.
 Reading speed (0.75 to 2 times, applied at playback) and text size (on top of
 the phone's own) are chosen beside the voice and translator. An Android phone
 with several Hindi voices lists each. Tried on an emulator, which has no Hindi
-voice: the phone's speech was checked with an English one standing in, and
-Priyamvada has not been downloaded or heard.
+voice: the phone's speech was checked with an English one standing in.
 
 ## People in the book
 
@@ -80,22 +79,20 @@ tried with Gemma, on a real book, or on a phone.
 
 Test builds: see [RELEASING.md](RELEASING.md).
 
-## Must settle before any release
+## Licences
 
-- **espeak-ng licence.** The phone's own Hindi voice is now the default and
-  nothing is bundled to read with, but the optional Piper downloads need
-  espeak-ng, which is GPL-3 and ships inside the app (sherpa-onnx 1.13.8, the
-  last with it). The source is public under GPL-3.0, but the app also contains
-  Google ML Kit, which is proprietary and not generally compatible with GPL
-  code: still unsettled. GPL is also widely held to conflict with
-  the App Store's terms.
-- The training data of both Piper voices is CC BY-NC-SA 4.0: the app must stay
-  non-commercial and credit the voice (shown in the voice picker).
-- ML Kit's terms.
+- The downloadable Piper voices were removed before the first release. They
+  needed espeak-ng (GPL-3) inside the app, beside proprietary Google ML Kit.
+  The history up to `b46935b` has them.
+- The app's own source is GPL-3.0 with an additional permission to combine it
+  with ML Kit ([README](../README.md)). This is not legal advice.
+- GPL is widely held to conflict with the App Store's terms. The permission
+  above does not cover that.
+- ML Kit's terms apply.
 
 ## Not verified
 
-- **Nothing was run on a real phone.**
+- On a real phone, only that the test build reads aloud (29 December 2026).
 - How the Hindi sounds: playback was checked from Android's audio state, not by
   listening.
 - Interruptions (a call, another player, unplugging headphones).

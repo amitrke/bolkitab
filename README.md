@@ -15,6 +15,11 @@ See [docs/PLAN.md](docs/PLAN.md) for the plan.
 ## Licence
 
 The source is licensed under the [GNU General Public License v3.0](LICENSE).
-The app uses other people's work under their own terms, including espeak-ng
-(GPL-3), Google ML Kit (proprietary) and, if you download one, the Pratham or
-Priyamvada voice, whose training data is AI4Bharat's under CC BY-NC-SA 4.0 (non-commercial).
+The app uses other people's work under their own terms, including Google ML Kit
+(proprietary).
+
+**Additional permission under GNU GPL version 3, section 7.** If you modify this
+program, or any covered work, by linking or combining it with Google ML Kit (or
+a modified version of that library), containing parts covered by the terms of
+that library, the licensors of this program grant you additional permission to
+convey the resulting work.

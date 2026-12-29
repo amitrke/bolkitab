@@ -45,12 +45,13 @@ YouTube as unlisted; the link is entered in Play Console and left out here.
 
 ## Before production
 
-- Done: the latest internal testing build (`b46935b`) reads aloud properly on
-  a real Android or iOS phone, as reported on 29 December 2026. Still worth
-  trying: background playback with the screen locked. Gemma and the Priyamvada
-  voice have not been confirmed on a phone.
-- Licences: see "Must settle before any release" in
-  [PROTOTYPE.md](PROTOTYPE.md).
+- Test the build without the downloadable voices on a real phone, including
+  background playback with the screen locked. The build before it (`b46935b`)
+  read aloud properly, as reported on 29 December 2026. Gemma has not been
+  confirmed on a phone.
+- A phone with no Hindi voice stops at the setup screen until one is added in
+  the phone's settings.
+- Licences: see [PROTOTYPE.md](PROTOTYPE.md#licences).
 - The first release is made by hand in Play Console: internal testing, then
   "Promote release" to Production.
 - A contact email is required on the store listing.
