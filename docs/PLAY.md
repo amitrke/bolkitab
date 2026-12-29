@@ -6,12 +6,11 @@ Entered and saved in Play Console on 29 December 2026: privacy policy, ads,
 sign in details, target audience (13-15, 16-17, 18+), advertising ID,
 government, financial, health, data safety, content rating, app category and
 contact email.
-The store listing is saved as a draft.
+The store listing is saved too, with its graphics not labelled as AI-made.
 
 Still open:
 
 - Foreground service: needs the video link.
-- Store listing: the AI asset declaration, then Save.
 
 | Item | Answer |
 |---|---|
