@@ -8,9 +8,7 @@ government, financial, health, data safety, content rating, app category and
 contact email.
 The store listing is saved too, with its graphics not labelled as AI-made.
 
-Still open:
-
-- Foreground service: needs the video link.
+The foreground service declaration is saved too, so no declaration is waiting.
 
 | Item | Answer |
 |---|---|
@@ -42,8 +40,8 @@ Source for ML Kit: <https://developers.google.com/ml-kit/android-data-disclosure
 
 "BolKitab reads a book aloud. Playback, and preparing the next paragraphs, goes
 on with the screen off, with play, pause and skip in the notification." Play
-asks for a link to a short video showing this. One has been recorded (without
-sound); it has to be uploaded somewhere Google can open it.
+asks for a link to a short video showing this. The video (no sound) is on
+YouTube as unlisted; the link is entered in Play Console and left out here.
 
 ## Before production
 
