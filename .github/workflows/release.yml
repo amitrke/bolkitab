@@ -279,28 +279,35 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' \
             "$RUNNER_TEMP/Runner.xcarchive/Info.plist"
 
-      # ML Kit's frameworks are static libraries in framework folders. Their code
-      # is already linked into Runner, and the copies left in Frameworks cannot
-      # be signed, so App Store Connect rejects the upload as "Invalid
-      # Signature". Resource bundles inside them move to the app's root.
-      - name: Remove embedded static frameworks
+      # ML Kit ships static libraries as frameworks. Xcode links their code into
+      # Runner and leaves a stub dylib in Frameworks, which the export of an
+      # unsigned archive does not sign, so App Store Connect rejects it as
+      # "Invalid Signature". A stub nothing loads is removed (resource bundles
+      # move to the app's root); any framework that is loaded gets an ad-hoc
+      # signature for the export to replace.
+      - name: Prepare embedded frameworks for signing
         if: env.HAS_ASC_KEY == 'true'
         run: |
           app="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
           for fw in "$app"/Frameworks/*.framework; do
             name="$(basename "$fw" .framework)"
-            kind="$(file -b "$fw/$name")"
-            echo "$name: $kind"
-            case "$kind" in
-              *"ar archive"*)
-                find "$fw" -type f | sed "s|$fw/|    |"
-                for bundle in "$fw"/*.bundle; do
-                  [ -e "$bundle" ] && cp -R "$bundle" "$app/"
-                done
-                rm -rf "$fw"
-                echo "  removed $name.framework"
-                ;;
-            esac
+            size="$(stat -f %z "$fw/$name")"
+            # A framework's own install name is in its otool output too, so
+            # count the other binaries' references only.
+            uses="$(for bin in "$app/Runner" "$app"/Frameworks/*.framework/*; do
+              [ -f "$bin" ] && [ "$bin" != "$fw/$name" ] && otool -L "$bin" 2>/dev/null
+            done | grep -c "/$name.framework/$name " || true)"
+            echo "$name: $size bytes, loaded by $uses"
+            if [ "$uses" = "0" ] && [[ "$name" == ML* ]]; then
+              find "$fw" -type f | sed "s|$fw/|    |"
+              for bundle in "$fw"/*.bundle; do
+                [ -e "$bundle" ] && cp -R "$bundle" "$app/"
+              done
+              rm -rf "$fw"
+              echo "  removed $name.framework"
+            else
+              codesign --force --sign - "$fw"
+            fi
           done
 
       # ios/ExportOptions.plist sets destination=upload, so this step both signs
